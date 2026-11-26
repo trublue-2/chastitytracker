@@ -20,7 +20,9 @@ Bluetooth-Verbindung zugleich an; die Hersteller-App muss dafür beendet sein.
 1. **Einmal koppeln:** Einstellungen → „Schlüsselbox (LockMeBox)" → Knopf an der Box drücken →
    „Mit Box verbinden". Der erste Kontakt legt die `BoxStatus`-Zeile an (`kind = "lockmebox"`) und
    erzeugt das Box-Passwort (`lockPassword`, 10 Zeichen, einmal je Box, nie gewechselt). Danach
-   zeigt der Eintrag nur noch, welche Box gekoppelt ist.
+   zeigt der Eintrag nur noch, welche Box gekoppelt ist. Dasselbe kann die Keyholderin mit IHREM
+   Handy an der Box: Sub-Einstellungen → „Box" (`/api/box/ble?userId=<sub>`, Keyholderin des
+   Subs oder Admin). Gekoppelt wird dem Sub, und wie bei ihm führt die Verbindung aus, was ansteht.
 2. **Die Box folgt den Einträgen** wie die Heimdall-Box: ein Verschluss setzt `pendingCommand =
    "lock"`, eine erlaubte Öffnung `"open"` (`boxCommand.ts`). Eine verbotene Öffnung erzeugt kein
    Kommando — die Box bleibt zu, der Eintrag dokumentiert den Bruch sofort.
@@ -60,7 +62,7 @@ LockMeBox). Beide Kopplungswege — der erste Bluetooth-Kontakt und der erste He
 unbekannten Box — lehnen deshalb eine zweite Box ab (`BOX_ONE_PER_USER`). Gewechselt wird über
 „Box entfernen" in den Einstellungen (`DELETE /api/box/<boxId>`), und das nur, wenn der Träger offen
 ist, die Box nicht als zu gemeldet hat und weder Aufruf noch Kommando wartet — eine verschlossene
-LockMeBox verlöre mit ihrer Zeile das Passwort. Eine Heimdall-Box muss zusätzlich bei Heimdall
+LockMeBox soll nicht still aus dem Tracker verschwinden. Eine Heimdall-Box muss zusätzlich bei Heimdall
 abgemeldet werden, sonst legt ihr nächster Sync die Zeile wieder an.
 
 Die Box schläft etwa eine Minute nach dem letzten Kontakt ein und ist dann nur nach einem Druck auf
@@ -76,8 +78,9 @@ Handy geteilt), Verschlüsselung: `lockmebox.ts` (nur Server).
 
 ## Das Passwort geht nie verloren, solange die Box zu sein könnte
 
-Nur der Tracker kennt das Passwort (`BoxStatus.lockPassword`); verschwindet die Zeile einer
-verschlossenen Box, bleibt nur der Hammer. Deshalb (`boxPasswordAtRisk` in `boxPairing.ts`):
+Nur der Tracker kennt das Passwort; ohne es bleibt bei einer verschlossenen Box nur der Hammer.
+Deshalb zwei Schichten — keine verschlossene Box verschwindet (`lockmeboxMayBeLocked` in
+`boxPairing.ts`), und falls der Stand doch einmal nicht stimmt, überlebt das Passwort die Zeile:
 
 - **Ab dem Senden des Schliessbefehls gilt die Box als „vermutlich zu"** (SOLL zu, IST unbekannt,
   `lockmeboxRelayStep`). Reisst die Verbindung ab, nachdem sie zugefahren ist, aber bevor ihre Antwort
@@ -87,8 +90,35 @@ verschlossenen Box, bleibt nur der Hammer. Deshalb (`boxPasswordAtRisk` in `boxP
 - **Einen Nutzer löschen** verweigert die Admin-Route ebenso (`USER_BOX_LOCKED`) — die Box-Zeile ginge
   per Kaskade mit.
 - Das Passwort wird nie neu erzeugt; ein Backup bleibt deshalb gültig.
+- **Das Passwort hängt an der Box, nicht an der Zeile** (`LockmeboxSecret`, Schlüssel `boxId`). „Box
+  entfernen" und das Löschen eines Nutzers nehmen nur die Box-Zeile mit; das Passwort bleibt. Koppelt
+  jemand dieselbe Box wieder, nimmt der Tracker es statt eines neuen. Für den Fall, dass der Stand des
+  Trackers einmal nicht stimmt und die Box beim Entfernen doch zu war: neu koppeln, dann öffnet sie mit
+  dem alten Passwort. Angezeigt wird es nirgends — der Notausgang ist der Blick in die Datenbank.
 
 Ausserhalb des Trackers liegt: eine ganze Instanz samt Datenbank löschen.
+
+## Wechsel auf Heimdall
+
+Ist die Instanz zusätzlich mit einem Heimdall-Server verbunden (`HEIMDALL_SYNC_SECRET` und
+`HEIMDALL_BASE_URL`), bieten die Einstellungen der gekoppelten LockMeBox „Firmware wechseln" an — nur
+im Debug-Modus (Schalter ganz unten im Changelog, je Gerät in `localStorage`, `useDebugMode`). Die
+Box bekommt dann die Heimdall-Firmware und hängt danach am WLAN statt am Handy.
+
+1. Der Träger gibt ein 2,4-GHz-WLAN an und verbindet sich mit der Box (Knopf drücken).
+2. Der Tracker gleicht den Stand ab und löst die Kopplung — mit denselben Bedingungen wie „Box
+   entfernen": Träger offen, kein Aufruf wartet, Box offen (`firmwareSwapService.ts`).
+3. Der Heimdall-Server legt das Gerät für diesen Träger an und stellt eine Einmal-Adresse für die
+   Firmware aus (15 Minuten gültig). Der Tracker baut daraus den Update-Befehl der Werks-Firmware,
+   das Handy schreibt ihn an die Box.
+4. Die Box lädt die Firmware über das WLAN und startet als Heimdall-Box mit dem offenen
+   Setup-WLAN `Heimdall-Setup-…`. Den Setup-Link dafür baut der Browser aus dem eben eingegebenen
+   WLAN und dem Geräte-Token (`heimdallProvisionLink`); die Seite fragt nach, bis sich die Box meldet.
+
+Eine **verschlossene** Box nimmt den Update-Befehl nicht an (am Gerät geprüft) — an der Sperre
+vorbei lässt sich nicht umflashen. Die Werks-Firmware lädt nur über HTTP; der Heimdall-Server
+braucht dafür einen eigenen HTTP-Router für `/api/box/takeover/` ohne Umleitung auf HTTPS. Zurück zur
+Werks-Firmware geht es über Heimdall („Werks-Firmware wiederherstellen").
 
 ## Grenzen — bewusst so
 

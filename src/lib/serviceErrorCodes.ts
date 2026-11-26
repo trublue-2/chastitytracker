@@ -261,7 +261,13 @@ export const BOX_CODES = [
   "BOX_BLE_OTHER_BOX",
   // Eine Box je Träger (boxPairing.ts): Koppeln einer zweiten, Entfernen der einen.
   "BOX_ONE_PER_USER",
+  "BOX_PAIRED_ELSEWHERE",
   "BOX_REMOVE_BLOCKED",
+  // /api/box/ble/firmware — LockMeBox auf Heimdall umstellen (firmwareSwapService.ts).
+  "BOX_SWAP_BLOCKED",
+  "BOX_SWAP_BAD_WIFI",
+  "BOX_SWAP_HEIMDALL_EXISTS",
+  "BOX_SWAP_UNAVAILABLE",
   // Nutzer löschen, solange seine LockMeBox zu sein könnte (Passwort ginge verloren).
   "USER_BOX_LOCKED",
 ] as const;

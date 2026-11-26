@@ -21,14 +21,23 @@ export async function otherBoxExists(db: Db, userId: string, boxId: string): Pro
   return !!(await db.boxStatus.findFirst({ where: { userId, NOT: { boxId } }, select: { id: true } }));
 }
 
+/** Gehört diese Box schon einem ANDEREN Träger? Die Datenbank verbietet es nicht (`@@unique([userId,
+ *  boxId])`) — zwei Zeilen hiessen aber zwei Passwörter für ein Schloss: verschliesst der eine, kann der
+ *  Tracker des anderen die Box nie mehr öffnen. Realistisch seit die Keyholderin für ihre Subs koppelt
+ *  und in der Geräteauswahl alle Boxen gleich heissen (`LOCKMEBOX-…`). */
+export async function boxPairedElsewhere(db: Db, userId: string, boxId: string): Promise<boolean> {
+  return !!(await db.boxStatus.findFirst({ where: { boxId, NOT: { userId } }, select: { id: true } }));
+}
+
 /**
- * **Das Passwort einer LockMeBox darf nie verloren gehen, solange sie zu sein könnte** — nur der
- * Tracker kennt es, ohne es bleibt nur der Hammer. „Könnte zu sein" heisst: sie hat „zu" gemeldet,
+ * **Eine LockMeBox, die zu sein könnte, verschwindet nicht still aus dem Tracker.** Ihr Passwort
+ * selbst überlebt die Zeile (`LockmeboxSecret`) — aber dann wüsste niemand mehr, dass da eine Box zu
+ * ist, und öffnen liesse sie sich erst nach erneutem Koppeln. „Könnte zu sein" heisst: sie hat „zu" gemeldet,
  * ODER ein Schliessbefehl ist hinausgegangen und ihre Antwort nie angekommen (dann steht SOLL „zu",
  * IST unbekannt — `lockmeboxRelayStep`). Erst eine spätere Meldung „offen" gibt es wieder frei.
  * Gilt für jeden Weg, auf dem die Box-Zeile verschwindet: `removeBox` und das Löschen des Nutzers.
  */
-export function boxPasswordAtRisk(box: { kind: string; locked: boolean; reportedLocked: boolean | null }): boolean {
+export function lockmeboxMayBeLocked(box: { kind: string; locked: boolean; reportedLocked: boolean | null }): boolean {
   return box.kind === "lockmebox" && boxIsPhysicallyLocked(box);
 }
 
@@ -38,7 +47,7 @@ export function boxPasswordAtRisk(box: { kind: string; locked: boolean; reported
  * - der Träger ist offen und kein Verschluss- oder Öffnungs-Aufruf wartet;
  * - die Box hat kein unerledigtes Kommando;
  * - sie ist nicht zu (`boxIsPhysicallyLocked`: die IST-Meldung, ohne sie das SOLL) — für jede
- *   Box-Art, bei der LockMeBox zugleich {@link boxPasswordAtRisk}.
+ *   Box-Art, bei der LockMeBox zugleich {@link lockmeboxMayBeLocked}.
  *
  * Eine Heimdall-Box, die weiter synchronisiert, legt ihre Zeile beim nächsten Sync neu an, solange
  * keine andere Box da ist — abmelden muss man sie deshalb auch bei Heimdall.

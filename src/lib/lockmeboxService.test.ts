@@ -31,6 +31,7 @@ beforeEach(() => {
   db.boxStatus.findUnique.mockResolvedValue(null);
   db.boxStatus.findFirst.mockResolvedValue(null);
   db.boxStatus.create.mockResolvedValue(PAIRED);
+  db.lockmeboxSecret.upsert.mockResolvedValue({ password: "Abc1234567" });
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -43,9 +44,27 @@ describe("lockmeboxRelayStep — Erstkontakt", () => {
     }));
   });
 
+  it("nimmt das hinterlegte Passwort der Box — auch nach „Box entfernen“ bleibt es dieselbe", async () => {
+    db.lockmeboxSecret.upsert.mockResolvedValue({ password: "Kept123456" });
+    await lockmeboxRelayStep("u1", FIRST_CONTACT);
+    expect(db.lockmeboxSecret.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      where: { boxId: BOX }, update: {}, create: { boxId: BOX, password: expect.any(String) },
+    }));
+    expect(db.boxStatus.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ lockPassword: "Kept123456" }),
+    }));
+  });
+
   it("lehnt eine zweite Box ab, solange der Träger eine andere führt", async () => {
     db.boxStatus.findFirst.mockResolvedValue({ id: "heimdall-row" });
     expect(await lockmeboxRelayStep("u1", FIRST_CONTACT)).toMatchObject({ ok: false, status: 409, error: "BOX_ONE_PER_USER" });
+    expect(db.boxStatus.create).not.toHaveBeenCalled();
+  });
+
+  it("lehnt eine Box ab, die schon einem anderen Träger gehört — zwei Passwörter für ein Schloss", async () => {
+    db.boxStatus.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: "row-of-u2" });
+    expect(await lockmeboxRelayStep("u1", FIRST_CONTACT)).toMatchObject({ ok: false, status: 409, error: "BOX_PAIRED_ELSEWHERE" });
+    expect(db.boxStatus.findFirst).toHaveBeenLastCalledWith(expect.objectContaining({ where: { boxId: BOX, NOT: { userId: "u1" } } }));
     expect(db.boxStatus.create).not.toHaveBeenCalled();
   });
 
