@@ -21,7 +21,8 @@ const hlog = (label: string, fields: Record<string, unknown>) => structuredLog("
 
 const HOUR_MS = 60 * 60 * 1000;
 
-export type ProbeResult = { ok: boolean; latencyMs: number; error?: string };
+/** `busy`: die Mini-Inferenz fand keinen freien Slot, der Dienst nahm aber Anfragen an (nur Vision). */
+export type ProbeResult = { ok: boolean; latencyMs: number; error?: string; busy?: boolean };
 export type BackendState = { down: boolean; lastAlertAt: number };
 export type HealthAction = "none" | "down" | "still_down" | "recovered";
 
@@ -95,6 +96,7 @@ async function checkBackend(b: Backend, nowMs: number, states: Record<string, Ba
   const res = await b.probe(probeTimeoutMs());
   const { action, next } = evaluateProbe(prev, res.ok, nowMs);
   states[b.key] = next;
+  if (res.busy) hlog("busy", { backend: b.key });
   if (action === "none") return;
   if (action === "recovered") {
     hlog("recovered", { backend: b.key, latencyMs: res.latencyMs });

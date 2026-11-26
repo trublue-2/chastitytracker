@@ -38,12 +38,30 @@ async function visionFetch(config: VisionConfig, url: string, init: RequestInit)
   return pinnedFetch(url, init); // prüft das Ziel UND verbindet an die geprüfte Adresse (DNS-Rebinding)
 }
 
+/** Liveness ohne Inferenz: `GET <base>/models` braucht keinen Modell-Slot und antwortet auch dann,
+ *  wenn alle Slots mit langen Anfragen belegt sind. */
+async function modelsListLatency(config: VisionConfig, timeoutMs: number): Promise<number | null> {
+  const startedAt = Date.now();
+  try {
+    const res = await visionFetch(config, `${config.baseUrl!.replace(/\/+$/, "")}/models`, { headers: headers(config), signal: AbortSignal.timeout(timeoutMs) });
+    await res.text().catch(() => {});
+    return res.ok ? Date.now() - startedAt : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Health-Probe fürs eigene Backend: winzige echte Mini-Inferenz („ping", 1 Token). Bestätigt, dass
- *  der Host erreichbar ist UND das Modell antwortet. Wirft nie. */
+ *  der Host erreichbar ist UND das Modell antwortet. Wirft nie.
+ *
+ *  Die Mini-Inferenz braucht einen freien Slot. Sind alle Slots mit langen Bildanfragen belegt
+ *  (je ~2 min), läuft sie in den Timeout, obwohl der Dienst gesund ist — Fehlalarm. Nur bei diesem
+ *  Timeout (nicht bei Verbindungsfehler oder HTTP-Fehler) zählt deshalb ersatzweise, dass der
+ *  Dienst Anfragen annimmt (`/models`): ausgelastet ist nicht ausgefallen. */
 export async function visionHealthProbe(
   config: VisionConfig,
   timeoutMs = 20_000,
-): Promise<{ ok: boolean; latencyMs: number; error?: string }> {
+): Promise<{ ok: boolean; latencyMs: number; error?: string; busy?: boolean }> {
   if (!config.baseUrl || !config.models) return { ok: false, latencyMs: 0, error: "vision base URL not set" };
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -59,6 +77,8 @@ export async function visionHealthProbe(
     await res.text().catch(() => {}); // Body verwerfen (nur Status relevant) → hält sonst den Socket bis GC
     return res.ok ? { ok: true, latencyMs } : { ok: false, latencyMs, error: `HTTP ${res.status}` };
   } catch (e) {
+    const listLatency = ctrl.signal.aborted ? await modelsListLatency(config, 5_000) : null;
+    if (listLatency !== null) return { ok: true, latencyMs: listLatency, busy: true };
     return { ok: false, latencyMs: Date.now() - startedAt, error: (e as Error).message };
   } finally {
     clearTimeout(timer);
