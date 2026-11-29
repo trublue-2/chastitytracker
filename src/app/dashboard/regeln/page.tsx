@@ -20,12 +20,13 @@ import {
 import {
   OFFENSE_MODE_I18N_KEYS, OFFENSE_TYPE_I18N_KEYS, switchableOffenseTypesFor,
 } from "@/lib/offenseLabels";
+import { cleaningWindowBindingStatus, getActiveLockPeriod } from "@/lib/queries";
 import { getOffenseRules } from "@/lib/offenseRulesService";
 import { weightReleaseStatus } from "@/lib/weightReleaseService";
 import { weightText, type UnitSystem } from "@/lib/weight";
 import { APP_TZ, formatDateTime, toDateLocale } from "@/lib/utils";
 import { buildWeekdayLabels } from "@/lib/statsBuilders";
-import { ALL_WEEKDAYS, weekdayMaskLabel } from "@/lib/weekdays";
+import { ALL_WEEKDAYS, hasUncoveredWeekday, weekdayMaskLabel } from "@/lib/weekdays";
 
 /** Ein „von–bis"-Paar als eine Zeile. Die Seite zeigt drei Sorten davon (Uhrzeiten, Minuten,
  *  Anzahl) — `formatCleaningWindows` bleibt beim Reinigungs-Fenster, dessen Form es kennt. */
@@ -47,7 +48,7 @@ export default async function RulesPage() {
   const userId = session?.user?.id;
   if (!userId) redirect("/login");
 
-  const [user, offenseRules, release, locale, t, ta, tc, tOffense, tRelease, hasBox] = await Promise.all([
+  const [user, offenseRules, release, activeLockPeriod, locale, t, ta, tc, tOffense, tRelease, hasBox] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
       select: {
@@ -62,6 +63,7 @@ export default async function RulesPage() {
     // beurteilt", und eine Bedingung, die den nächsten Orgasmus entscheidet, gehört zu den
     // wichtigsten Antworten darauf.
     weightReleaseStatus(userId),
+    getActiveLockPeriod(userId),
     getLocale(),
     getTranslations("rules"),
     getTranslations("admin"),
@@ -78,6 +80,19 @@ export default async function RulesPage() {
   const tz = user?.timezone || APP_TZ;
 
   const cleaningWindows = parseCleaningWindows(user?.cleaningWindows);
+  // Nur der Satz, der JETZT zutrifft: ob die Fenster binden, hängt an der laufenden Sperrzeit —
+  // derselbe Befund wie bei der MCP-Antwort, nicht nachgerechnet. Gelesen wird er nur im Block
+  // „Reinigung erlaubt + Fenster gesetzt"; `user-not-allowed`/`no-windows-configured` kommen dort nie an.
+  const windowsStatus = user
+    ? cleaningWindowBindingStatus({ ...user, timezone: tz }, activeLockPeriod, new Date())
+    : null;
+  const windowsHintKey = windowsStatus?.windowsBinding
+    ? "reinigungFensterHintBinding"
+    : windowsStatus?.windowsBindingReason === "lock-period-forbids"
+      ? "reinigungFensterHintLockForbids"
+      : "reinigungFensterHintNoLock";
+  // Geschlossene Tage sind nur eine Aussage, solange die Fenster gerade binden.
+  const showClosedDayHint = !!windowsStatus?.windowsBinding && hasUncoveredWeekday(cleaningWindows);
   // Dieselben sieben Kürzel, die die Jahres-Heatmap und der Wochentags-Wähler beschriften.
   const weekdayLabels = buildWeekdayLabels(toDateLocale(locale));
   const auto = user ? autoKontrolleSettingsFromUser(user) : null;
@@ -150,8 +165,10 @@ export default async function RulesPage() {
                   )}
                   {cleaningWindows.length > 0 && (
                     <>
-                      <p className="text-xs text-foreground-muted italic">{ta("reinigungFensterLockOnlyHint")}</p>
-                      <p className="text-xs text-foreground-muted italic">{ta("reinigungFensterClosedDayHint")}</p>
+                      <p className="text-xs text-foreground-muted italic">{ta(windowsHintKey)}</p>
+                      {showClosedDayHint && (
+                        <p className="text-xs text-foreground-muted italic">{ta("reinigungFensterClosedDayHint")}</p>
+                      )}
                     </>
                   )}
                 </DetailField>

@@ -84,6 +84,12 @@ export function firstWeekdayRule<T extends { days: number }>(rules: readonly T[]
   return rules.find((r) => weekdayMaskHas(r.days, isoDay)) ?? null;
 }
 
+/** Bleibt mindestens ein Wochentag, an dem keine der Regeln gilt? Für „gibt es einen Tag, den kein
+ *  Fenster abdeckt" — nur dann ist der Hinweis auf geschlossene Tage eine zutreffende Aussage. */
+export function hasUncoveredWeekday(rules: readonly { days: number }[]): boolean {
+  return (rules.reduce((all, r) => all | r.days, 0) & ALL_WEEKDAYS) !== ALL_WEEKDAYS;
+}
+
 /** Maske mit einem umgeschalteten Tag — die Bedienung der Häkchen in einem Ausdruck. */
 export function toggleWeekday(mask: number, isoDay: number): number {
   return mask ^ weekdayBit(isoDay);

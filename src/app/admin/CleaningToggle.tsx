@@ -13,7 +13,7 @@ import NumberInput from "@/app/components/NumberInput";
 import InlineSettingRow from "@/app/components/InlineSettingRow";
 import { editRowCardCls, inlineLabelCls as faintCls } from "@/app/components/inputStyles";
 import { CLEANING_MAX_MINUTES_RANGE, CLEANING_MAX_PER_DAY_RANGE, CLEANING_WINDOWS_MAX } from "@/lib/constants";
-import { ALL_WEEKDAYS } from "@/lib/weekdays";
+import { ALL_WEEKDAYS, hasUncoveredWeekday } from "@/lib/weekdays";
 import { useUserSettingsSave } from "@/app/hooks/useUserSettingsSave";
 
 
@@ -95,9 +95,12 @@ export default function CleaningToggle({
             {windows.length > 0 && (
               <>
                 {/* Die Fenster binden nur während einer Sperrzeit — ohne diesen Satz hielt ein
-                    Keyholder sie für kaputt, weil der Sub ausserhalb trotzdem folgenlos reinigte. */}
+                    Keyholder sie für kaputt, weil der Sub ausserhalb trotzdem folgenlos reinigte.
+                    Der Satz über geschlossene Tage steht nur, wenn es einen gibt. */}
                 <span className={`${faintCls} italic`}>{t("reinigungFensterLockOnlyHint")}</span>
-                <span className={`${faintCls} italic`}>{t("reinigungFensterClosedDayHint")}</span>
+                {hasUncoveredWeekday(windows) && (
+                  <span className={`${faintCls} italic`}>{t("reinigungFensterClosedDayHint")}</span>
+                )}
               </>
             )}
             {windows.map((f, i) => {

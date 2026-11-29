@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  ALL_WEEKDAYS, datedWindowLabel, isoWeekdayInTZ, isoWeekdayOfDateKey, parseWeekdayMask, toggleWeekday,
+  ALL_WEEKDAYS, datedWindowLabel, hasUncoveredWeekday, isoWeekdayInTZ, isoWeekdayOfDateKey, parseWeekdayMask, toggleWeekday,
   weekdayMaskHas, weekdayMaskOf, weekdayMaskValid,
 } from "./weekdays";
 
@@ -91,5 +91,17 @@ describe("datedWindowLabel", () => {
    */
   it("in genau einer Woche: der Tagesname allein genügt nicht", () => {
     expect(datedWindowLabel(w(7, 7), LABELS, "nächste Woche")).toBe("So 16:00–20:00 (nächste Woche)");
+  });
+});
+
+describe("hasUncoveredWeekday", () => {
+  it("ein täglich geltendes Fenster lässt keinen Tag offen", () => {
+    expect(hasUncoveredWeekday([{ days: ALL_WEEKDAYS }])).toBe(false);
+  });
+  it("mehrere Fenster zusammen können alle Tage abdecken", () => {
+    expect(hasUncoveredWeekday([{ days: weekdayMaskOf([1, 2, 3, 4]) }, { days: weekdayMaskOf([5, 6, 7]) }])).toBe(false);
+  });
+  it("ein Tag ohne Fenster ist ein geschlossener Tag", () => {
+    expect(hasUncoveredWeekday([{ days: weekdayMaskOf([1, 2, 3, 4, 5]) }])).toBe(true);
   });
 });
