@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
-import { boxCouplingEnabled, lockmeboxEnabled } from "@/lib/constants";
-import { boxIsLive, boxReportsFreshlyLocked, hasLockmebox } from "@/lib/boxStatus";
+import { boxCouplingEnabled, heimdallEnabled, lockmeboxEnabled } from "@/lib/constants";
+import { boxIsLive, boxReportsFreshlyLocked, hasLockmebox, toBoxKind } from "@/lib/boxStatus";
 import { clampBoltTime, PENDING_LOCK_FILTER, PENDING_OPEN_FILTER } from "@/lib/lockPending";
 import type { BoxKind } from "@/lib/boxStatus";
 import { getLatestKgEntry } from "@/lib/queries";
@@ -100,17 +100,28 @@ export async function openAwaitsBolt(
 
 /**
  * Darf der Träger eine laufende Sperrzeit NICHT durch eine eigene Öffnung brechen? So ist es, wenn
- * der Schlüssel in der LockMeBox liegt (`keyInBox !== false`) — auch mit Grund „Notfall"; nur ein
- * Gesundheits-Halt deckt die Öffnung. Hintergrund und Ausnahmen: docs/lockmebox.md, „Ablauf" Punkt 2.
- * `boxes` darf vorab geladen übergeben werden (die Öffnen-Seite hat sie ohnehin).
+ * der Schlüssel in einer gekoppelten Box liegt (`keyInBox !== false`), LockMeBox wie Heimdall — auch
+ * mit Grund „Notfall"; nur ein Gesundheits-Halt deckt die Öffnung. Hintergrund und Ausnahmen:
+ * docs/lockmebox.md, „Ablauf" Punkt 2 (Heimdall: docs/heimdall-box.md). `boxes` darf vorab geladen
+ * übergeben werden.
+ *
+ * Meldet die Box den Riegel OFFEN, ist sie wirklich aufgegangen (Heimdall-Failsafe, Notfall-Passwort
+ * der LockMeBox), und der Träger hat den Schlüssel: dann bleibt die Öffnung eintragbar und wird als
+ * Bruch gebucht — eine Sperre hier liesse den Tracker „verschlossen" zeigen, was nicht stimmt.
  */
-export async function lockmeboxForbidsBreakingOpen(
-  db: Db, userId: string, keyInBox: boolean | null, boxes?: { kind: string }[],
+export async function boxForbidsBreakingOpen(
+  db: Db, userId: string, keyInBox: boolean | null, boxes?: BreakGuardBox[],
 ): Promise<boolean> {
-  if (!lockmeboxEnabled() || keyInBox === false) return false;
-  if (!hasLockmebox(boxes ?? await db.boxStatus.findMany({ where: { userId }, select: { kind: true } }))) return false;
+  if (!boxCouplingEnabled() || keyInBox === false) return false;
+  const rows = boxes ?? await db.boxStatus.findMany({ where: { userId }, select: { kind: true, reportedLocked: true } });
+  // Eine Zeile zählt nur, wenn ihre Kopplung auf dieser Instanz an ist — sonst erreicht sie kein Befehl.
+  const coupled = rows.filter((b) => (toBoxKind(b.kind) === "lockmebox" ? lockmeboxEnabled() : heimdallEnabled()));
+  if (coupled.length === 0 || coupled.some((b) => b.reportedLocked === false)) return false;
   return !(await isHealthHoldActive(userId, db));
 }
+
+/** Was {@link boxForbidsBreakingOpen} von einer Box wissen muss. */
+export type BreakGuardBox = { kind: string; reportedLocked: boolean | null };
 
 /**
  * Der Schalter der Keyholderin — und der Grund, warum er durch einen Dienst geht statt durch ein

@@ -69,7 +69,12 @@ There is **no** sub-facing command route. The box has no separate controls: it f
 - **Command flow (entry → box):** creating a `VERSCHLUSS` entry sets
   `pendingCommand = "lock"`, an `OEFFNEN` entry sets `"open"` (`lib/boxCommand.ts`,
   inside the entry transaction). A **forbidden** opening — one that breaks a lock
-  period — sets nothing: documenting the offense must not execute it. Delivery is
+  period — is refused while the key is in the box (`keyInBox !== false`, error
+  `OPEN_LOCK_PERIOD_BOX`, `boxForbidsBreakingOpen`; background in
+  [lockmebox.md](lockmebox.md), "Ablauf" step 2) — unless the box reports the bolt
+  open (failsafe), then the opening is real and is booked. With the key outside the box the
+  break is booked and sets no command: documenting the offense must not execute
+  it. Delivery is
   two-way: a live box gets it instantly over MQTT (`lib/heimdallNotify.ts` →
   Heimdall `/api/tracker/notify`), a sleeping one pulls it on its next `.../status`
   sync, where the tracker returns and clears it (consume-on-read; no ack).

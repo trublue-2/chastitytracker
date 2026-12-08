@@ -6,8 +6,8 @@
       {
         "type": "fix",
         "text": {
-          "de": "Liegt der Schlüssel in der LockMeBox, lässt sich eine laufende Sperrzeit nicht mehr durch „Öffnen“ brechen – auch nicht mit Grund „Notfall“. Freigeben kann nur die Keyholderin.",
-          "en": "With the key in the LockMeBox, a running lock period can no longer be broken by recording an opening – not even with reason “Emergency”. Only the keyholder can release it."
+          "de": "Liegt der Schlüssel in der Schlüsselbox (LockMeBox oder Heimdall), lässt sich eine laufende Sperrzeit nicht mehr durch „Öffnen“ brechen – auch nicht mit Grund „Notfall“. Freigeben kann nur die Keyholderin.",
+          "en": "With the key in the key box (LockMeBox or Heimdall), a running lock period can no longer be broken by recording an opening – not even with reason “Emergency”. Only the keyholder can release it."
         }
       }
     ]

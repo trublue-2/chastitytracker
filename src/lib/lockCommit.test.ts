@@ -13,7 +13,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 vi.mock("@/lib/boxPhotoDueService", () => ({ markBoxPhotoDue: vi.fn() }));
 vi.mock("@/lib/healthHold", () => ({ isHealthHoldActive: vi.fn(async () => false) }));
 
-import { lockAwaitsBolt, openAwaitsBolt, boxReportedLockedSafe, lockmeboxForbidsBreakingOpen } from "./lockCommit";
+import { lockAwaitsBolt, openAwaitsBolt, boxReportedLockedSafe, boxForbidsBreakingOpen } from "./lockCommit";
 import { markBoxPhotoDue } from "@/lib/boxPhotoDueService";
 import { isHealthHoldActive } from "@/lib/healthHold";
 
@@ -153,36 +153,46 @@ describe("boxReportedLockedSafe", () => {
   });
 });
 
-describe("lockmeboxForbidsBreakingOpen", () => {
+describe("boxForbidsBreakingOpen", () => {
   beforeEach(() => { vi.stubEnv("BLE_BRIDGE_KEY", "000102030405060708090a0b0c0d0e0f"); });
   afterEach(() => vi.unstubAllEnvs());
   const withBoxes = (kinds: string[]) => db({ requiresBolt: false, boxes: kinds.map((kind) => ({ kind, locked: true, reportedLocked: true, lastSyncAt: FRISCH })) });
 
-  it("verwehrt den Bruch, wenn der Schlüssel in der LockMeBox liegt", async () => {
-    expect(await lockmeboxForbidsBreakingOpen(withBoxes(["lockmebox"]), "u1", true)).toBe(true);
+  it("verwehrt den Bruch, wenn der Schlüssel in der Box liegt — LockMeBox wie Heimdall", async () => {
+    expect(await boxForbidsBreakingOpen(withBoxes(["heimdall"]), "u1", true)).toBe(true);
+    expect(await boxForbidsBreakingOpen(withBoxes(["lockmebox"]), "u1", true)).toBe(true);
     // „nicht erklärt" heisst wie überall: in der Box.
-    expect(await lockmeboxForbidsBreakingOpen(withBoxes(["lockmebox"]), "u1", null)).toBe(true);
+    expect(await boxForbidsBreakingOpen(withBoxes(["lockmebox"]), "u1", null)).toBe(true);
   });
 
-  it("lässt den Bruch zu, wenn der Träger an den Schlüssel kommt — Reise, Heimdall, keine Box", async () => {
-    expect(await lockmeboxForbidsBreakingOpen(withBoxes(["lockmebox"]), "u1", false)).toBe(false);
-    expect(await lockmeboxForbidsBreakingOpen(withBoxes(["heimdall"]), "u1", true)).toBe(false);
-    expect(await lockmeboxForbidsBreakingOpen(withBoxes([]), "u1", true)).toBe(false);
+  it("lässt den Bruch zu, wenn der Träger an den Schlüssel kommt — Reise oder keine Box", async () => {
+    expect(await boxForbidsBreakingOpen(withBoxes(["lockmebox"]), "u1", false)).toBe(false);
+    expect(await boxForbidsBreakingOpen(withBoxes(["heimdall"]), "u1", false)).toBe(false);
+    expect(await boxForbidsBreakingOpen(withBoxes([]), "u1", true)).toBe(false);
+  });
+
+  it("meldet die Box den Riegel offen, ist sie wirklich auf — die Öffnung bleibt eintragbar", async () => {
+    const tx = db({ requiresBolt: false, boxes: [{ kind: "heimdall", locked: true, reportedLocked: false, lastSyncAt: FRISCH }] });
+    expect(await boxForbidsBreakingOpen(tx, "u1", true)).toBe(false);
+    expect(await boxForbidsBreakingOpen(withBoxes([]), "u1", true, [{ kind: "lockmebox", reportedLocked: false }])).toBe(false);
   });
 
   it("ein Gesundheits-Halt deckt die Öffnung — wie in releaseLockPeriodsOnOpenDetailed", async () => {
     vi.mocked(isHealthHoldActive).mockResolvedValueOnce(true);
-    expect(await lockmeboxForbidsBreakingOpen(withBoxes(["lockmebox"]), "u1", true)).toBe(false);
+    expect(await boxForbidsBreakingOpen(withBoxes(["lockmebox"]), "u1", true)).toBe(false);
   });
 
   it("nimmt vorab geladene Boxen, statt nochmals zu fragen", async () => {
     const tx = withBoxes([]);
-    expect(await lockmeboxForbidsBreakingOpen(tx, "u1", true, [{ kind: "lockmebox" }])).toBe(true);
+    expect(await boxForbidsBreakingOpen(tx, "u1", true, [{ kind: "lockmebox", reportedLocked: true }])).toBe(true);
     expect((tx as unknown as { boxStatus: { findMany: ReturnType<typeof vi.fn> } }).boxStatus.findMany).not.toHaveBeenCalled();
   });
 
-  it("ohne Bluetooth-Brücke gibt es keine LockMeBox, also nichts zu verwehren", async () => {
+  it("eine Box zählt nur mit eingeschalteter Kopplung — sonst erreicht sie kein Befehl", async () => {
     vi.stubEnv("BLE_BRIDGE_KEY", "");
-    expect(await lockmeboxForbidsBreakingOpen(withBoxes(["lockmebox"]), "u1", true)).toBe(false);
+    expect(await boxForbidsBreakingOpen(withBoxes(["lockmebox"]), "u1", true)).toBe(false);
+    expect(await boxForbidsBreakingOpen(withBoxes(["heimdall"]), "u1", true)).toBe(true);
+    vi.stubEnv("HEIMDALL_SYNC_SECRET", "");
+    expect(await boxForbidsBreakingOpen(withBoxes(["heimdall"]), "u1", true)).toBe(false);
   });
 });

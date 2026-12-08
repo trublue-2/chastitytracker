@@ -19,7 +19,7 @@ import { codeChangeCheckApplies, runCodeChangeCheck } from "@/lib/lockboxCodeChe
 import { runInspectionVerification } from "@/lib/inspectionVerificationService";
 import { structuredLog } from "@/lib/serverLog";
 import { applyEntryFulfilment, applyEntryAftermath } from "@/lib/entryFulfilment";
-import { lockAwaitsBolt, openAwaitsBolt, findPendingLockTx, findPendingOpenTx, lockmeboxForbidsBreakingOpen } from "@/lib/lockCommit";
+import { lockAwaitsBolt, openAwaitsBolt, findPendingLockTx, findPendingOpenTx, boxForbidsBreakingOpen } from "@/lib/lockCommit";
 import { boltFieldsFor } from "@/lib/lockPending";
 import { parseOfflineCapture } from "@/lib/offlineCapture";
 import { resolveEntryStart, startAfter, startIsNow } from "@/lib/entryStart";
@@ -177,9 +177,9 @@ export async function POST(req: NextRequest) {
         if (lockmeboxEnabled() && await findPendingOpenTx(tx, session.user.id)) throw entryGuardError("OPEN_ALREADY_PENDING");
         lockStartTime = latest.startTime;
         ({ broke: withdrawnLockPeriod, cleaningBlock } = await releaseLockPeriodsOnOpenDetailed(session.user.id, oeffnenGrund, tx, "user"));
-        // Mit dem Schlüssel in der LockMeBox ist ein Bruch nicht eintragbar — der Wurf rollt die
-        // eben zurückgezogene Sperrzeit mit zurück (`lockmeboxForbidsBreakingOpen`).
-        if (withdrawnLockPeriod && await lockmeboxForbidsBreakingOpen(tx, session.user.id, latest.keyInBox)) {
+        // Mit dem Schlüssel in der Box ist ein Bruch nicht eintragbar — der Wurf rollt die
+        // eben zurückgezogene Sperrzeit mit zurück (`boxForbidsBreakingOpen`).
+        if (withdrawnLockPeriod && await boxForbidsBreakingOpen(tx, session.user.id, latest.keyInBox)) {
           throw entryGuardError("OPEN_LOCK_PERIOD_BOX");
         }
         // LockMeBox: die Öffnung gilt erst mit „Riegel offen" (`lockCommit.ts`, docs/lockmebox.md).

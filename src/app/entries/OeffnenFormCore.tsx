@@ -40,8 +40,8 @@ interface Props {
   /** Hat der Sub überhaupt eine Box? `boxHold` taugt dafür nicht: es ist auch `null`, wenn eine Box
    *  existiert und folgt. Entscheidet, ob das Warn-Sheet sagt, dass der Riegel zubleibt. */
   hasBox?: boolean;
-  /** Serverseitig gefällt: liegt der Schlüssel in der LockMeBox (und ruht kein Gesundheits-Halt),
-   *  lehnt der Server eine Öffnung ab, die die Sperrzeit bräche (`lockmeboxForbidsBreakingOpen`). */
+  /** Serverseitig gefällt: liegt der Schlüssel in der Box (und ruht kein Gesundheits-Halt),
+   *  lehnt der Server eine Öffnung ab, die die Sperrzeit bräche (`boxForbidsBreakingOpen`). */
   breakForbidden?: boolean;
   isEdit?: boolean;
   submitFn: (payload: OeffnenPayload) => Promise<SubmitResult>;
@@ -87,7 +87,7 @@ export default function OeffnenFormCore({
   // viertes Mal zu formulieren; genau so ist die Fenster-Prüfung anderswo verlorengegangen.
   const isPermittedCleaningOpening = grund === "REINIGUNG" && cleaningBlock === null;
   const openingBlockedByLockPeriod = hasActiveLockPeriod && !isPermittedCleaningOpening;
-  // Mit dem Schlüssel in der LockMeBox gibt es kein „Trotzdem eintragen": der Server lehnt ab.
+  // Mit dem Schlüssel in der Box gibt es kein „Trotzdem eintragen": der Server lehnt ab.
   const openingRefused = openingBlockedByLockPeriod && breakForbidden;
 
   /** Warum steht bei Grund „Reinigung" kein „max. X Minuten" da? Der Server nennt den Grund. */

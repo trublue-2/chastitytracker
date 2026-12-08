@@ -1,7 +1,7 @@
 /**
  * Hält die Box, wenn der Sub jetzt eine Öffnung einträgt?
  *
- * Der Eintrag gelingt (Ausnahme: `lockmeboxForbidsBreakingOpen`). Ob der Riegel folgt, entscheiden
+ * Der Eintrag gelingt (Ausnahme: `boxForbidsBreakingOpen`). Ob der Riegel folgt, entscheiden
  * zwei unabhängige Instanzen:
  *
  *  1. Der TRACKER sendet gar kein `open`, wenn die Öffnung eine Sperrzeit bricht (`entries/route.ts`:
