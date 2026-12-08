@@ -27,6 +27,7 @@ vi.mock("@/lib/lockCommit", () => ({
   findPendingLockTx: vi.fn(async () => null),
   findPendingOpenTx: vi.fn(async () => null),
   openAwaitsBolt: vi.fn(async () => false),
+  lockmeboxForbidsBreakingOpen: vi.fn(async () => false),
 }));
 vi.mock("@/lib/boxCommand", async (orig) => ({ ...(await orig<object>()), setBoxCommandForUser: vi.fn(async () => true) }));
 vi.mock("@/lib/boxCommandNotify", () => ({ announceBoxCommand: vi.fn() }));
@@ -35,7 +36,7 @@ vi.mock("@/lib/entryNotify", () => ({ notifyControllersAboutEntry: vi.fn() }));
 import { createEntryForUser } from "./entryCreateService";
 import { getKgNeighbors, releaseLockPeriodsOnOpen } from "@/lib/queries";
 import { applyEntryFulfilment } from "@/lib/entryFulfilment";
-import { findPendingOpenTx, openAwaitsBolt } from "@/lib/lockCommit";
+import { findPendingOpenTx, openAwaitsBolt, lockmeboxForbidsBreakingOpen } from "@/lib/lockCommit";
 import { setBoxCommandForUser } from "@/lib/boxCommand";
 import { announceBoxCommand } from "@/lib/boxCommandNotify";
 import { notifyControllersAboutEntry } from "@/lib/entryNotify";
@@ -56,6 +57,7 @@ beforeEach(() => {
   fn(releaseLockPeriodsOnOpen).mockResolvedValue(false);
   fn(findPendingOpenTx).mockResolvedValue(null);
   fn(openAwaitsBolt).mockResolvedValue(false);
+  fn(lockmeboxForbidsBreakingOpen).mockResolvedValue(false);
   fn(setBoxCommandForUser).mockResolvedValue(true);
   tx.entry.create.mockImplementation(async ({ data }: { data: object }) => ({ id: "e1", ...data }));
 });
@@ -153,5 +155,23 @@ describe("createEntryForUser — Öffnung und Box", () => {
     const res = await createEntryForUser(USER, { type: "VERSCHLUSS", startTime: "2026-10-12T10:00:00Z" }, OPTS);
     expect(res.ok && res.entry).toMatchObject({ openAwaitsBolt: false });
     expect(setBoxCommandForUser).not.toHaveBeenCalled();
+  });
+});
+
+describe("createEntryForUser — Sperrbruch mit dem Schlüssel in der LockMeBox", () => {
+  it("wer für sich selbst erfasst, bricht die Sperrzeit nicht: Ablehnung, kein Eintrag, kein Befehl", async () => {
+    fn(releaseLockPeriodsOnOpen).mockResolvedValue(true);
+    fn(lockmeboxForbidsBreakingOpen).mockResolvedValue(true);
+    const res = await createEntryForUser(USER, { ...OPEN, oeffnenGrund: "NOTFALL" }, { ...OPTS, actorUserId: "u1" });
+    expect(res).toEqual({ ok: false, error: "OPEN_LOCK_PERIOD_BOX" });
+    expect(tx.entry.create).not.toHaveBeenCalled();
+    expect(setBoxCommandForUser).not.toHaveBeenCalled();
+  });
+
+  it("die Öffnung der Keyholderin bleibt Freigabe — die Schranke fragt sie gar nicht", async () => {
+    fn(lockmeboxForbidsBreakingOpen).mockResolvedValue(true);
+    const res = await createEntryForUser(USER, OPEN, OPTS);
+    expect(res.ok).toBe(true);
+    expect(lockmeboxForbidsBreakingOpen).not.toHaveBeenCalled();
   });
 });

@@ -8,6 +8,7 @@ import { getLatestKgEntry } from "@/lib/queries";
 import { applyEntryFulfilment, applyEntryAftermath } from "@/lib/entryFulfilment";
 import { structuredLog } from "@/lib/serverLog";
 import { markBoxPhotoDue } from "@/lib/boxPhotoDueService";
+import { isHealthHoldActive } from "@/lib/healthHold";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -95,6 +96,20 @@ export async function openAwaitsBolt(
   });
   if (boxes.length === 0) return false;
   return !boxes.some((b) => b.reportedLocked === false && boxIsLive(b.lastSyncAt, now.getTime()));
+}
+
+/**
+ * Darf der Träger eine laufende Sperrzeit NICHT durch eine eigene Öffnung brechen? So ist es, wenn
+ * der Schlüssel in der LockMeBox liegt (`keyInBox !== false`) — auch mit Grund „Notfall"; nur ein
+ * Gesundheits-Halt deckt die Öffnung. Hintergrund und Ausnahmen: docs/lockmebox.md, „Ablauf" Punkt 2.
+ * `boxes` darf vorab geladen übergeben werden (die Öffnen-Seite hat sie ohnehin).
+ */
+export async function lockmeboxForbidsBreakingOpen(
+  db: Db, userId: string, keyInBox: boolean | null, boxes?: { kind: string }[],
+): Promise<boolean> {
+  if (!lockmeboxEnabled() || keyInBox === false) return false;
+  if (!hasLockmebox(boxes ?? await db.boxStatus.findMany({ where: { userId }, select: { kind: true } }))) return false;
+  return !(await isHealthHoldActive(userId, db));
 }
 
 /**

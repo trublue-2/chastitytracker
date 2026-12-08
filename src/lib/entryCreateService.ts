@@ -8,7 +8,7 @@ import { entryGuardError, entryGuardCode } from "@/lib/entryErrors";
 import { applyEntryFulfilment } from "@/lib/entryFulfilment";
 import { triggerPostLockInspection } from "@/lib/autoKontrolleService";
 import { boltFieldsFor } from "@/lib/lockPending";
-import { findPendingLockTx, findPendingOpenTx, openAwaitsBolt } from "@/lib/lockCommit";
+import { findPendingLockTx, findPendingOpenTx, openAwaitsBolt, lockmeboxForbidsBreakingOpen } from "@/lib/lockCommit";
 import { boxCommandForEntry, setBoxCommandForUser } from "@/lib/boxCommand";
 import { announceBoxCommand } from "@/lib/boxCommandNotify";
 import { notifyControllersAboutEntry } from "@/lib/entryNotify";
@@ -226,6 +226,13 @@ export async function createEntryForUser(
           // Ein nachgetragenes Öffnen muss die Sperrzeit mit freigeben, sonst gilt der Träger
           // weiterhin als verschlossen.
           brokeLockPeriod = await releaseLockPeriodsOnOpen(userId, oeffnenGrund ?? undefined, tx, "user", user);
+          // Wie auf dem Sub-Pfad: wer für SICH SELBST erfasst, bricht mit dem Schlüssel in der
+          // LockMeBox keine Sperrzeit (eine Öffnung der Keyholderin ist oben schon Freigabe).
+          // Nur für die Öffnung, die der aktuelle Zustand wird: bei einem Nachtrag zwischen ein altes Paar
+          // ist `prev` ein alter Verschluss, sein `keyInBox` sagt nichts über den Schlüssel von heute.
+          if (brokeLockPeriod && !next && opts.actorUserId === userId && await lockmeboxForbidsBreakingOpen(tx, userId, prev.keyInBox)) {
+            throw entryGuardError("OPEN_LOCK_PERIOD_BOX");
+          }
           // Liegt der Eintrag zwischen einem bestehenden Paar, ist er reine Dokumentation: die Box
           // steht längst anders, ein Kommando von heute träfe den Zustand von gestern nicht.
           if (!next) {

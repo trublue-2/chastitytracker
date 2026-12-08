@@ -13,6 +13,7 @@ import { nowDatetimeLocal, APP_TZ } from "@/lib/utils";
 import { effectiveOeffnenGruende, resolveReasonList } from "@/lib/reasonsService";
 import { cleaningUsedToday, nextCleaningWindow, parseCleaningWindows, CLEANING_USER_SELECT } from "@/lib/cleaningService";
 import { boxHoldOutlook } from "@/lib/boxOpenOutlook";
+import { lockmeboxForbidsBreakingOpen } from "@/lib/lockCommit";
 import { getTasksBlocking } from "@/lib/taskIntervals";
 import { structuredLog } from "@/lib/serverLog";
 
@@ -32,12 +33,12 @@ export default async function NewOeffnenPage() {
   const now = new Date();
   // Tages-Zählung über `cleaningUsedToday` — dieselbe Kalendertag-Regel wie die
   // Strafbuch-Ableitung (buildStrafbuch), statt sie hier ein zweites Mal auszuformulieren.
-  const [activeLockPeriod, user, cleaningToday, box, tasks] = await Promise.all([
+  const [activeLockPeriod, user, cleaningToday, boxes, tasks] = await Promise.all([
     getActiveLockPeriod(userId),
     prisma.user.findUnique({ where: { id: userId }, select: { ...CLEANING_USER_SELECT, oeffnenGruendeConfig: true } }),
     cleaningUsedToday(userId, now, tz),
-    // Die Selbstauskunft der Box: ihre eigene Frist.
-    prisma.boxStatus.findFirst({ where: { userId }, orderBy: { name: "asc" }, select: { lockUntil: true } }),
+    // Die Selbstauskunft der Box: ihre eigene Frist; `kind` für die LockMeBox-Schranke unten.
+    prisma.boxStatus.findMany({ where: { userId }, orderBy: { name: "asc" }, select: { lockUntil: true, kind: true } }),
     // Öffnen bricht jede Aufgabe ab, die den KG verschlossen verlangt — vorher warnen und
     // rückfragen. Steht MIT im Rundgang, nicht dahinter: die Abfrage braucht nur `userId` und `now`,
     // hing aber als fünfte Wartezeit hinten dran. Auf genau dieser Seite zählt das — sie ist die,
@@ -49,6 +50,9 @@ export default async function NewOeffnenPage() {
     // 6,2 s von 6,4 s" mehr über den Engpass als eine Einzeldauer.
     getTasksBlocking(userId, now, { kg: true }).then((warnings) => ({ warnings, doneMs: Date.now() - startedAt })),
   ]);
+  const box = boxes[0] ?? null;
+  // Dieselbe Regel wie die Ablehnung in `/api/entries`.
+  const breakForbidden = await lockmeboxForbidsBreakingOpen(prisma, userId, latest.keyInBox, boxes);
 
   // Das Urteil fällt hier, nicht im Client: der Server kennt die Sub-Zeitzone und hat EINE Uhr.
   // Rechnete der Client mit `new Date()` nach, flackerte die Karte an der Fristgrenze zwischen
@@ -104,6 +108,7 @@ export default async function NewOeffnenPage() {
         }}
         boxHold={boxHold}
         hasBox={!!box}
+        breakForbidden={breakForbidden}
       />
     </EntryActionFormShell>
   );

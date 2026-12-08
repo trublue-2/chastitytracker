@@ -23,6 +23,7 @@ interface Props {
   cleaning?: CleaningConfig;
   boxHold?: BoxHold | null;
   hasBox?: boolean;
+  breakForbidden?: boolean;
   redirectTo?: string;
   taskWarnings?: TaskWarning[];
   /** Hatte der Verschluss, der gerade endet, ein Bildersafe-Foto, geht es nach dem Speichern dorthin
@@ -31,7 +32,7 @@ interface Props {
   codeRevealHref?: string;
 }
 
-export default function OeffnenForm({ initial, grundOptions, maxTime, tz, nowDefault, lockPeriod, cleaning, boxHold, hasBox, redirectTo, taskWarnings, codeRevealHref }: Props) {
+export default function OeffnenForm({ initial, grundOptions, maxTime, tz, nowDefault, lockPeriod, cleaning, boxHold, hasBox, breakForbidden, redirectTo, taskWarnings, codeRevealHref }: Props) {
   const apiError = useApiError();
   const tDash = useTranslations("dashboard");
   const router = useRouter();
@@ -67,6 +68,7 @@ export default function OeffnenForm({ initial, grundOptions, maxTime, tz, nowDef
       cleaning={cleaning}
       boxHold={boxHold}
       hasBox={hasBox}
+      breakForbidden={breakForbidden}
       taskWarnings={taskWarnings}
       isEdit={!!initial}
       submitFn={submitFn}

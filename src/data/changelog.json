@@ -1,5 +1,18 @@
 [
   {
+    "version": "6.6.5",
+    "date": "2026-12-08",
+    "changes": [
+      {
+        "type": "fix",
+        "text": {
+          "de": "Liegt der Schlüssel in der LockMeBox, lässt sich eine laufende Sperrzeit nicht mehr durch „Öffnen“ brechen – auch nicht mit Grund „Notfall“. Freigeben kann nur die Keyholderin.",
+          "en": "With the key in the LockMeBox, a running lock period can no longer be broken by recording an opening – not even with reason “Emergency”. Only the keyholder can release it."
+        }
+      }
+    ]
+  },
+  {
     "version": "6.6.4",
     "date": "2026-11-19",
     "changes": [
