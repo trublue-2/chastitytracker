@@ -226,6 +226,13 @@ TELEGRAM_BOT_TOKEN=<token>         # bot token from BotFather; without it no Tel
 TELEGRAM_BOT_USERNAME=<botname>    # bot name without @ (for the t.me/<botname>?start=... deep link); without it users can't connect
 TELEGRAM_WEBHOOK_SECRET=<random>   # required once the webhook is live; checked against the X-Telegram-Bot-Api-Secret-Token header
 
+# Webhooks (optional, self-hosted only): every notification as JSON, e.g. to Home Assistant. See docs/webhook.md.
+# WEBHOOK_URL=<url>                # instance-wide, all users; may point into your LAN
+# WEBHOOK_LEVEL=important          # all | important (default) | off
+# WEBHOOK_ALLOW_USER_URLS=true     # let each user set their own URL in the settings (default off)
+# WEBHOOK_ALLOW_PRIVATE_URLS=true  # let those personal URLs point into your network (default off)
+# WEBHOOK_SECRET=<random>          # optional: HMAC-SHA256 signature header on every request
+
 # Passkey / WebAuthn (optional — defaults to localhost for dev)
 WEBAUTHN_RP_ID=yourdomain.com
 WEBAUTHN_RP_ORIGIN=https://yourdomain.com
@@ -444,6 +451,13 @@ VAPID_SUBJECT=mailto:admin@example.com
 # TELEGRAM_BOT_USERNAME=<botname>     # bot name without @ (for the t.me/<botname>?start=... connect link)
 # TELEGRAM_WEBHOOK_SECRET=<random>    # required once the webhook is live; checked against the request header
 
+# Webhooks (optional): every notification as JSON, e.g. to Home Assistant — see docs/webhook.md
+# WEBHOOK_URL=http://homeassistant.local:8123/api/webhook/<id>   # instance-wide, all users
+# WEBHOOK_LEVEL=important             # all | important (default) | off
+# WEBHOOK_ALLOW_USER_URLS=true        # personal URL per user in the settings (default off)
+# WEBHOOK_ALLOW_PRIVATE_URLS=true     # personal URLs may point into your LAN (default off)
+# WEBHOOK_SECRET=<random>             # optional request signature
+
 # --- Optional ---
 # USE_ADMIN_RELATIONSHIPS=true      # enable n:m admin↔user supervision
 # ALLOW_ENTRY_GAP=true              # let keyholders backfill a forgotten break or locked period in the past; off by default
@@ -527,8 +541,12 @@ DISABLE_FEEDBACK=true
 
 ## Advanced integrations
 
-Two optional, opt-in integrations are documented separately. Both are off by
+Optional, opt-in integrations are documented separately. All are off by
 default and not required for a standard install:
+
+- **[Webhooks](docs/webhook.md)** — send every notification as JSON to a URL, e.g.
+  a Home Assistant webhook trigger. Instance-wide (`WEBHOOK_URL`) and, if enabled,
+  one URL per user. Stable event names, optional HMAC signature. Self-hosted only.
 
 - **[MCP Keyholder Interface](docs/mcp.md)** — expose an instance as a *virtual
   keyholder* over the Model Context Protocol so an AI client can read the tracker

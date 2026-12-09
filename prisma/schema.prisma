@@ -122,6 +122,12 @@ model User {
   notifyMail                     String                   @default("all")
   notifyPush                     String                   @default("all")
   notifyTelegram                 String                   @default("all")
+  // Eigene Webhook-Adresse (Issue #121, src/lib/webhook.ts). NULL = keine. Wirkt NUR, wenn der
+  // Betreiber `WEBHOOK_ALLOW_USER_URLS=true` setzt — auf Portal-Instanzen nie. Kein Kanal im Sinn
+  // der Stufen oben: ein Webhook erreicht keinen Menschen und zählt nie für den Frist-Rückfall.
+  webhookUrl                     String?
+  // Stufe dieser Adresse, dieselben Werte wie oben. Vorgabe "important" (WEBHOOK_DEFAULT_LEVEL).
+  notifyWebhook                  String                   @default("important")
   // Keyholder/Admin-Präferenz: eigene Karte in der Keyholder-Übersicht ausblenden (für Keyholder,
   // die keinen eigenen Tracker nutzen). Nur relevant, wenn die eigene Karte dort überhaupt erscheint.
   hideOwnTracker                 Boolean                  @default(false)

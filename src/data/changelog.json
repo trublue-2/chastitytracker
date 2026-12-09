@@ -1,5 +1,18 @@
 [
   {
+    "version": "6.6.7",
+    "date": "2026-12-09",
+    "changes": [
+      {
+        "type": "feat",
+        "text": {
+          "de": "Self-Hoster können Benachrichtigungen zusätzlich als Webhook verschicken, etwa an Home Assistant – für die ganze Instanz oder, falls freigeschaltet, mit eigener Adresse je Nutzer.",
+          "en": "Self-hosters can also send notifications as a webhook, for example to Home Assistant – for the whole instance or, if enabled, with a personal address per user."
+        }
+      }
+    ]
+  },
+  {
     "version": "6.6.6",
     "date": "2026-12-09",
     "changes": [

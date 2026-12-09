@@ -71,6 +71,12 @@ export const SHARED_SERVICE_CODES = [
   "PUSH_NOT_ENABLED",
   // Verbinden mit Telegram, obwohl die Instanz gar keinen Bot führt (kein Token/Bot-Name).
   "TELEGRAM_NOT_CONFIGURED",
+  // Eigene Webhook-Adresse (`webhook.ts`): die Instanz erlaubt keine, die Adresse ist keine
+  // http(s)-URL, sie zeigt auf ein gesperrtes (internes) Ziel, oder der Testaufruf scheiterte.
+  "WEBHOOK_DISABLED",
+  "WEBHOOK_URL_INVALID",
+  "WEBHOOK_URL_NOT_ALLOWED",
+  "WEBHOOK_TEST_FAILED",
 ] as const;
 
 /** kontrolleService + the inspection routes. */

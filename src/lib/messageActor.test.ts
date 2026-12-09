@@ -120,7 +120,7 @@ const lastToSub = () => recorded().at(-1);
 
 const USER = {
   id: "u1", email: "sub@example.org", username: "sub", locale: "de", role: "user", orgasmusArtenConfig: null,
-  telegramChatId: null, notifyMail: "all", notifyPush: "all", notifyTelegram: "all",
+  telegramChatId: null, notifyMail: "all", notifyPush: "all", notifyTelegram: "all", webhookUrl: null, notifyWebhook: "important",
 };
 
 beforeEach(() => {

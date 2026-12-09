@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { escHtml, appBaseUrl, dashboardEmailHtml } from "@/lib/mail";
 import { emailT, localeT, type EmailTranslator } from "@/lib/emailI18n";
 import { deliverToChannels } from "@/lib/notify";
+import { entryWebhookEvent, webhookTargets } from "@/lib/webhook";
 import { structuredLog } from "@/lib/serverLog";
 import { getControllersOfUser } from "@/lib/keyholder";
 import { deliveryChannels } from "@/lib/deliveryChannels";
@@ -202,11 +203,13 @@ export async function notifyControllersAboutEntry(p: EntryNotifyParams): Promise
       ? all.filter((r) => r.id !== p.actorUserId)
       : all;
     // Je Empfänger seine eigenen Kanäle — und wer über keinen erreichbar ist, fällt hier heraus,
-    // statt unten in drei Schleifen einzeln übersprungen zu werden.
+    // statt unten in drei Schleifen einzeln übersprungen zu werden. Ein Webhook zählt mit: wer alle
+    // drei Kanäle abgeschaltet hat, will seine Automation trotzdem auslösen.
     const recipients = (await Promise.all(
       addressed.map(async (r) => ({ ...r, channels: await deliveryChannels(r, priority) })),
-    )).filter((r) => anyChannelActive(r.channels));
+    )).filter((r) => anyChannelActive(r.channels) || webhookTargets(r, priority).length > 0);
     if (recipients.length === 0) return;
+    const webhook = entryWebhookEvent(p.type, priority);
 
     // Nur die Trage-Meldungen nennen Gerät und Kategorie. Verschluss und Kontrolle tragen ebenfalls
     // eine `deviceId`, lesen sie aber nie — ungefragt geladen wäre es ein Rundgang für nichts.
@@ -267,7 +270,7 @@ export async function notifyControllersAboutEntry(p: EntryNotifyParams): Promise
       });
 
       // Push und Telegram tragen denselben kurzen Text; die Kanäle jedes Empfängers stehen an ihm.
-      await Promise.all(group.map((r) => deliverToChannels(r, r.channels, { mail, title, body: pushBody, url: adminUrl })));
+      await Promise.all(group.map((r) => deliverToChannels(r, r.channels, { mail, title, body: pushBody, url: adminUrl, webhook })));
     }
   } catch (e) {
     structuredLog("notify", "entry_notify_failed", { userId: p.userId, error: (e as Error).message });

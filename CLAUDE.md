@@ -328,6 +328,17 @@ TELEGRAM_BOT_TOKEN=<token>         # optional: Bot-Token von BotFather. Ohne ihn
 TELEGRAM_BOT_USERNAME=<botname>    # optional: Bot-Name ohne @ (für den Deep-Link t.me/<botname>?start=…). Ohne ihn kein Verbinden.
 TELEGRAM_WEBHOOK_SECRET=<random>   # optional, aber Pflicht sobald der Webhook läuft: wird gegen den
                                    #   X-Telegram-Bot-Api-Secret-Token-Header geprüft; ohne ihn lehnt der Webhook alles ab.
+# Webhooks (Issue #121, src/lib/webhook.ts, docs/webhook.md): jede Meldung zusätzlich als JSON-POST,
+# z.B. an Home Assistant. NUR für Self-Hoster — das Portal setzt keine dieser Variablen. Kein Kanal der
+# Stufen-Logik: zählt nie als zugestellt für den Frist-Rückfall.
+WEBHOOK_URL=<url>                  # optional: Instanz-Adresse, Meldungen an ALLE Nutzer; darf ins LAN zeigen
+WEBHOOK_LEVEL=important            # optional: all | important (Vorgabe) | off — Stufe der Instanz-Adresse
+# Eigene Adresse je Nutzer (Einstellungen → Webhook). Ein NUTZER trägt sie ein — auf einer Portal-Instanz
+# wäre das ein fremder Mensch im Docker-Netz von Portal und Box-Steuerung. Deshalb Vorgabe AUS, und
+# interne Ziele brauchen zusätzlich den zweiten Schalter (geprüft beim Speichern UND bei jedem Versand).
+WEBHOOK_ALLOW_USER_URLS=true       # optional
+WEBHOOK_ALLOW_PRIVATE_URLS=true    # optional
+WEBHOOK_SECRET=<random>            # optional: signiert jede Anfrage (X-Webhook-Timestamp/-Signature, HMAC-SHA256)
 # LockMeBox (Bluetooth, docs/lockmebox.md): Schlüssel der Bluetooth-Brücke, 32 Hex-Zeichen. Kommt
 # vom Betreiber, steht NICHT im Repo. Ohne ihn keine Kopplung, keine Route `/api/box/ble`, kein
 # Einstellungs-Eintrag.

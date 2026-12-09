@@ -16,6 +16,8 @@ import type { FeedbackSetup } from "@/lib/feedback";
 import { feedbackSetup } from "@/lib/feedbackSetup";
 import { publicIdentity } from "@/lib/census";
 import { isPortalInstance } from "@/lib/portalInstance";
+import { toWebhookLevel, userWebhooksEnabled } from "@/lib/webhook";
+import type { WebhookSettingsProps } from "./WebhookSettings";
 
 export interface SettingsFormProps {
   username: string;
@@ -56,6 +58,9 @@ export interface SettingsFormProps {
    *  entscheidet, dieser Wert sagt WARUM nicht — eine fehlende Adresse behebt der Nutzer selbst, ein
    *  fehlendes SMTP nicht. */
   mailConfigured: boolean;
+  /** Die eigene Webhook-Adresse samt Stufe — null, wenn die Instanz keine Nutzer-Adressen erlaubt
+   *  (`WEBHOOK_ALLOW_USER_URLS`); dann fehlt die Zeile ganz. */
+  webhook: WebhookSettingsProps | null;
   version: string;
   buildDate?: string;
   feedback: FeedbackSetup;
@@ -106,6 +111,7 @@ export async function getSettingsProps(): Promise<SettingsFormProps> {
   let mailReachable = false;
   let mailBlocked = false;
   let pushReachable = false;
+  let webhook: WebhookSettingsProps | null = null;
 
   if (userId) {
     const [dbUser, reminderPref, pushTarget, journalSettings] = await Promise.all([
@@ -114,6 +120,7 @@ export async function getSettingsProps(): Promise<SettingsFormProps> {
         select: {
           username: true, email: true, emailBlockedAt: true, locale: true, timezone: true, startPage: true, hideOwnTracker: true,
           telegramChatId: true, notifyMail: true, notifyPush: true, notifyTelegram: true,
+          webhookUrl: true, notifyWebhook: true,
           weightTrackingEnabled: true, unitSystem: true, heightCm: true,
           targetWeightKg: true, targetWeightKeyholderKg: true,
         },
@@ -140,6 +147,9 @@ export async function getSettingsProps(): Promise<SettingsFormProps> {
       hideOwnTracker = dbUser.hideOwnTracker;
       if (!hideOwnTracker) journal = journalSettings;
       telegramLinked = !!dbUser.telegramChatId;
+      if (userWebhooksEnabled()) {
+        webhook = { url: dbUser.webhookUrl, level: toWebhookLevel(dbUser.notifyWebhook) };
+      }
       if (dbUser.weightTrackingEnabled) {
         weight = {
           unitSystem: dbUser.unitSystem as UnitSystem,
@@ -187,6 +197,7 @@ export async function getSettingsProps(): Promise<SettingsFormProps> {
     mailBlocked,
     pushReachable,
     mailConfigured: mailConfigured(),
+    webhook,
     version: pkg.version,
     buildDate: process.env.BUILD_DATE ?? undefined,
     feedback: await feedbackSetup(),

@@ -48,7 +48,7 @@ const kh = (id: string) => ({
   id, username: id, email: `${id}@example.com`, locale: "de", telegramChatId: null,
   // Seine EIGENEN Stufen reisen mit der Zeile — seit sie auch über die Meldungen seiner Subs
   // entscheiden, braucht der Versand sie je Empfänger.
-  notifyMail: "all", notifyPush: "all", notifyTelegram: "all",
+  notifyMail: "all", notifyPush: "all", notifyTelegram: "all", webhookUrl: null, notifyWebhook: "important",
 });
 
 const CONTENT = {

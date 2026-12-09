@@ -10,6 +10,7 @@ import { recordInboxDelivery, recordSystemMessage, type MessageActor, type Messa
 import { messagePriority } from "@/lib/messageCategories";
 import { deliveryChannels, type DeliveryRecipient } from "@/lib/deliveryChannels";
 import { anyChannelActive, channelsAnd, type MessagePriority, type NotificationChannels, APP_NAME } from "@/lib/constants";
+import { messageWebhookEvent, postWebhook, webhookPayload, webhookTargets, type WebhookEvent, type WebhookRecipient } from "@/lib/webhook";
 
 /**
  * Was an einer Posteingangs-Zeile hängt, unabhängig davon, WESSEN Posteingang gemeint ist —
@@ -58,8 +59,7 @@ export type InboxOptions = InboxRefOptions & {
  * Zeile von der Platte zu holen: die Empfänger sind der Grund, aus dem `Controller` `email` und
  * `locale` überhaupt trägt.
  */
-export interface NotifyRecipient extends DeliveryRecipient {
-  username: string;
+export interface NotifyRecipient extends DeliveryRecipient, WebhookRecipient {
   locale: string;
 }
 
@@ -69,6 +69,7 @@ export interface NotifyRecipient extends DeliveryRecipient {
 export const NOTIFY_RECIPIENT_SELECT = {
   id: true, username: true, email: true, locale: true, telegramChatId: true,
   notifyMail: true, notifyPush: true, notifyTelegram: true,
+  webhookUrl: true, notifyWebhook: true,
 } as const;
 
 /**
@@ -139,8 +140,8 @@ export type NotifyContent = NotifyContentBase & (
  */
 export const CHANNEL_DEADLINE_MS = 20_000;
 
-/** Die drei Felder des Empfängers, an denen die Zustellung hängt (Teil von {@link DeliveryRecipient}). */
-type ChannelRecipient = Pick<DeliveryRecipient, "id" | "email" | "telegramChatId">;
+/** Die Felder des Empfängers, an denen die Zustellung hängt (Teil von {@link NotifyRecipient}). */
+type ChannelRecipient = Pick<DeliveryRecipient, "id" | "email" | "telegramChatId"> & WebhookRecipient;
 
 export interface ChannelContent {
   /** Der Mail-Inhalt, als FUNKTION: gebaut wird er nur, wenn die Mail wirklich hinausgeht (Kanal an UND
@@ -155,6 +156,11 @@ export interface ChannelContent {
   url?: string;
   /** Anzahl ungelesener Nachrichten (nur Push; ohne Wert bleibt das Badge unangetastet). */
   badge?: number;
+  /** Was die Meldung ist, für die Webhooks (`webhook.ts`). Ohne Angabe geht kein Webhook — so bei der
+   *  Code-Wiederholung, die der Nutzer selbst angefordert hat. Die Webhooks folgen NICHT `channels`:
+   *  sie haben ihre eigene Stufe, und wer Mail, Push und Telegram abgeschaltet hat, will seine
+   *  Automation trotzdem auslösen. */
+  webhook?: WebhookEvent;
 }
 
 /**
@@ -206,6 +212,13 @@ export async function deliverToChannels(
     // trägt den Knopf). `url` ist relativ — wie in der Mail kommt die Basis davor.
     const link = content.url ? `\n\n${appBaseUrl()}${content.url}` : "";
     jobs.push({ channel: "telegram", run: () => sendTelegram(chatId, `${content.title}\n\n${content.body}${link}`) });
+  }
+  if (content.webhook) {
+    const targets = webhookTargets(recipient, content.webhook.priority);
+    if (targets.length > 0) {
+      const body = JSON.stringify(webhookPayload(recipient, content.webhook, content));
+      for (const target of targets) jobs.push({ channel: "webhook", run: () => postWebhook(target, body) });
+    }
   }
   await Promise.all(jobs.map(({ channel, run }) => guarded(channel, recipient.id, run)));
 }
@@ -317,6 +330,9 @@ async function notifyLoadedUser(user: NotifyRecipient, content: NotifyContent): 
     body: message,
     url,
     badge,
+    // Ein Ereignis-Schalter, der ALLES abbestellt, gilt auch für den Webhook — die Person will dieses
+    // Ereignis nicht. Die Stufen der drei Kanäle dagegen nicht: dafür hat der Webhook seine eigene.
+    webhook: content.channels && !anyChannelActive(content.channels) ? undefined : messageWebhookEvent(messageKey, priority),
   });
 }
 
