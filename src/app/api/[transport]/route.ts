@@ -1915,7 +1915,7 @@ function registerTools(server: McpServer) {
         title: "Create / edit a device (inventory fields) (v2)",
         description:
           "Legt ein Gerät an (Pflicht: `name`) oder ändert seine INVENTAR-Felder (`id`): name, " +
-          "description, categoryId, purchasePrice + currency, requireInspectionCode. Die " +
+          "description, categoryId, purchasePrice + currency, requireInspectionCode, sortOrder. Die " +
           "BEURTEILUNGS-Felder (securityLevel, pullOffRisk, material, bauform, healthFlags, " +
           "retentionNotes, lookalikeClusterId, archived) setzt weiterhin `set_device_meta` — " +
           "beide zusammen ergeben den Datensatz, den `get_devices` zeigt. Kategorie-ids stehen in " +
@@ -1932,6 +1932,7 @@ function registerTools(server: McpServer) {
           purchasePrice: z.number().nullable().optional().describe("Kaufpreis (>= 0); null = löschen. Verlangt eine currency."),
           currency: z.enum(VALID_CURRENCIES).nullable().optional().describe("Währung des Kaufpreises: " + VALID_CURRENCIES.join(" | ") + "."),
           requireInspectionCode: z.boolean().optional().describe("Verlangt eine Kontrolle mit DIESEM Gerät den handschriftlichen Code im Foto? false schwächt die Kontrolle: die Erfüllung läuft dann über die offene Anforderung statt über den Code-Vergleich."),
+          sortOrder: z.number().int().optional().describe("Position innerhalb der Kategorie (kleiner = weiter oben, Gleichstand nach Anlagedatum). Das oberste aktive Gerät ist die Vorauswahl der Erfassungs-Formulare. Weggelassen: ein neues Gerät oder eines, das die Kategorie wechselt, kommt ans Ende."),
         },
       },
       (args, extra) => runV2Write(upsertDeviceDef, extra, args),

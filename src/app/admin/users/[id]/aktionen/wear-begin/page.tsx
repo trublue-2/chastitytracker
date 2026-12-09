@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { assertKeyholderOrAdmin } from "@/lib/authGuards";
 import { prisma } from "@/lib/prisma";
 import { deviceCategoriesEnabled } from "@/lib/constants";
-import { getActiveWearSessionForCategory, getUserTimezone, getMobileDesktopMode } from "@/lib/queries";
+import { getActiveWearSessionForCategory, getUserTimezone, getMobileDesktopMode, DEVICE_LIST_ORDER } from "@/lib/queries";
 import { nowDatetimeLocal } from "@/lib/utils";
 import WearForm from "@/app/dashboard/WearForm";
 import AdminActionFormShell from "@/app/components/AdminActionFormShell";
@@ -30,7 +30,7 @@ export default async function AdminWearBeginPage({
     }),
     prisma.device.findMany({
       where: { userId, categoryId, archivedAt: null },
-      orderBy: [{ createdAt: "asc" }],
+      orderBy: [...DEVICE_LIST_ORDER],
       select: { id: true, name: true },
     }),
     getActiveWearSessionForCategory(userId, categoryId),

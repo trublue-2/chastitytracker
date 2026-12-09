@@ -21,6 +21,8 @@ import DeviceForm from "./DeviceFormSheet";
 import { parseApiErrorCode } from "@/lib/apiClient";
 import { useApiError } from "@/app/hooks/useApiError";
 import { LockClosedIcon } from "@/app/components/lockIcons";
+import ReorderButtons from "@/app/components/ReorderButtons";
+import { useListReorder, listOrderAt, type ListOrder } from "@/app/hooks/useListReorder";
 
 export interface DeviceRow {
   id: string;
@@ -77,6 +79,7 @@ export default function DevicesClient({ devices: initialDevices, categories, use
   const [editDevice, setEditDevice] = useState<DeviceRow | null>(null);
   const [deleteModal, setDeleteModal] = useState<DeviceRow | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const reorder = useListReorder("/api/devices/order", userId ? { userId } : {});
 
   const archiveFiltered = showArchived
     ? initialDevices
@@ -246,7 +249,9 @@ export default function DevicesClient({ devices: initialDevices, categories, use
         />
       ) : (
         <div className="flex flex-col gap-5">
-          {groupedByCategory.map((group) => (
+          {groupedByCategory.map((group) => {
+            const orderIds = activeIdsByCategory(group.devices);
+            return (
             <div key={group.category?.id ?? "none"} className="flex flex-col gap-2">
               {group.category && (
                 <BlockHeading as="h2" className="px-1">
@@ -258,6 +263,7 @@ export default function DevicesClient({ devices: initialDevices, categories, use
                   <DeviceCard
                     key={device.id}
                     device={device}
+                    order={listOrderAt(reorder, orderIds.get(device.categoryId) ?? [], device.id, { categoryId: device.categoryId })}
                     onEdit={() => openEdit(device)}
                     onDelete={() => setDeleteModal(device)}
                     onRestore={() => handleRestore(device)}
@@ -265,7 +271,8 @@ export default function DevicesClient({ devices: initialDevices, categories, use
                 ))}
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -297,13 +304,30 @@ export default function DevicesClient({ devices: initialDevices, categories, use
 
 /* ── Device Card ─────────────────────────────────────────────────────────── */
 
+/** Die Pfeil-Reihenfolgen einer angezeigten Gruppe: je Kategorie die AKTIVEN Geräte — deren oberstes
+ *  wählen die Erfassungs-Formulare vor (#120). Je Kategorie und nicht je Gruppe, weil eine Gruppe
+ *  ohne Kategorie-Überschrift (Filter, nur eine Kategorie) auch Geräte ohne Kategorie mitführt.
+ *  Archivierte stehen ohnehin am Ende und tauchen in keiner Auswahl auf. */
+function activeIdsByCategory(devices: DeviceRow[]): Map<string | null, string[]> {
+  const m = new Map<string | null, string[]>();
+  for (const d of devices) {
+    if (d.archivedAt) continue;
+    const ids = m.get(d.categoryId) ?? [];
+    ids.push(d.id);
+    m.set(d.categoryId, ids);
+  }
+  return m;
+}
+
 function DeviceCard({
   device,
+  order,
   onEdit,
   onDelete,
   onRestore,
 }: {
   device: DeviceRow;
+  order?: ListOrder;
   onEdit: () => void;
   onDelete: () => void;
   onRestore: () => void;
@@ -351,6 +375,9 @@ function DeviceCard({
         </div>
 
         {/* Actions */}
+        {order && (
+          <ReorderButtons {...order} upLabel={t("moveUp")} downLabel={t("moveDown")} />
+        )}
         <div className="flex flex-col gap-1 flex-shrink-0">
           {isArchived ? (
             <button

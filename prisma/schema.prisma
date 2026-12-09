@@ -1168,6 +1168,10 @@ model Device {
   currency      String? // "CHF" | "EUR" | "USD"
   createdAt     DateTime        @default(now())
   archivedAt    DateTime? // Soft-delete: null = active, set = archived
+  /// Position innerhalb der Kategorie (kleiner = weiter oben, Gleichstand nach `createdAt`). Das
+  /// oberste aktive Gerät ist die Vorauswahl der Erfassungs-Formulare. Neue Geräte kommen ans Ende
+  /// (`nextDeviceSortOrder`), umsortiert wird die ganze Kategorie auf einmal (`/api/devices/order`).
+  sortOrder     Int             @default(0)
 
   // ── Geräte-Metadaten für Keyholder-Entscheidungen (MCP-only, additiv) ──
   // securityLevel: SECURING | TRUST_ONLY — Vertrauensgerät vs. sicherndes Gerät, maschinenlesbar

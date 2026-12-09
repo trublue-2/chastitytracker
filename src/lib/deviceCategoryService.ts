@@ -6,6 +6,7 @@ import {
 } from "@/lib/categoryConstants";
 import type { TxClient } from "@/lib/mcp/writeFramework";
 import type { DeviceCategory } from "@prisma/client";
+import { nextCategorySortOrder } from "@/lib/listOrder";
 
 /** The category flags an owner-check caller may need. `null` = no category was supplied. */
 export type OwnedCategory = { isBuiltIn: boolean; allowVorgaben: boolean } | null;
@@ -248,7 +249,9 @@ export async function createCategory(
       isBuiltIn: false,
       ...CATEGORY_RULE_DEFAULTS,
       ...rules.data,
-      sortOrder: input.sortOrder ?? 0,
+      // Ohne Angabe ans Ende — mit 0 stand jede neue Kategorie gleichauf mit allen anderen, und das
+      // Umsortieren tauschte gleiche Werte (#119).
+      sortOrder: input.sortOrder ?? await nextCategorySortOrder(client, userId),
       // Verschachtelt statt in einer eigenen Transaktion: Prisma schreibt beides atomar, und eine
       // Kategorie, deren Gerät nicht entstand, wäre genau die Sackgasse, gegen die das Feld gebaut ist.
       ...(firstDeviceName ? { devices: { create: { userId, name: firstDeviceName } } } : {}),

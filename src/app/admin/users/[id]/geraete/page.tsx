@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { notFound } from "next/navigation";
 import { deviceCategoriesEnabled } from "@/lib/constants";
 import DevicesClient from "@/app/dashboard/geraete/DevicesClient";
+import { DEVICE_LIST_ORDER } from "@/lib/queries";
 
 export default async function AdminDevicesPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -17,7 +18,7 @@ export default async function AdminDevicesPage({ params }: { params: Promise<{ i
   const [devices, categories] = await Promise.all([
     prisma.device.findMany({
       where: { userId: user.id },
-      orderBy: [{ archivedAt: "asc" }, { createdAt: "asc" }],
+      orderBy: [{ archivedAt: "asc" }, ...DEVICE_LIST_ORDER],
       select: {
         id: true,
         name: true,

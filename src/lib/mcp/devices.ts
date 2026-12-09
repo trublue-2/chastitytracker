@@ -9,6 +9,8 @@ import {
   DEVICE_DESCRIPTION_MAX_LENGTH, DEVICE_NAME_MAX_LENGTH, VALID_CURRENCIES, validateDeviceInput,
   type DeviceValidationCode,
 } from "@/lib/constants";
+import { DEVICE_LIST_ORDER } from "@/lib/queries";
+import { nextDeviceSortOrder } from "@/lib/listOrder";
 
 /** Geräte-Metadaten, die Keyholder-Entscheidungen tragen (explain_model §13) + angereicherte
  *  Geräteliste mit Inline-Notes. MCP-only, additiv. */
@@ -31,6 +33,9 @@ export interface DeviceMetaView {
   currency: string | null;
   /** Verlangt eine Kontrolle mit DIESEM Gerät den handschriftlichen Code im Foto? */
   requireInspectionCode: boolean;
+  /** Position innerhalb der Kategorie (kleiner = weiter oben). Das oberste aktive Gerät ist die
+   *  Vorauswahl der Erfassungs-Formulare. Setzbar via `upsert_device`. */
+  sortOrder: number;
   securityLevel: string | null;
   lookalikeClusterId: string | null;
   /** true = lässt sich trotz Verschluss abstreifen (unsicher), false = sitzt sicher, `null` = NIE
@@ -76,7 +81,7 @@ export interface ListDevicesOptions {
 /** Vollständiger Select für die angereicherte Geräte-Ansicht (von Liste + Single-Re-Fetch geteilt). */
 const deviceViewSelect = {
   id: true, name: true, description: true, archivedAt: true, createdAt: true,
-  purchasePrice: true, currency: true, categoryId: true, requireInspectionCode: true,
+  purchasePrice: true, currency: true, categoryId: true, requireInspectionCode: true, sortOrder: true,
   securityLevel: true, lookalikeClusterId: true, pullOffRisk: true,
   material: true, bauform: true, healthFlags: true, retentionNotes: true, version: true,
   category: { select: { name: true, isBuiltIn: true, trackingEnabled: true } },
@@ -86,6 +91,7 @@ const deviceViewSelect = {
 type DeviceViewRow = {
   id: string; name: string; description: string | null; archivedAt: Date | null; createdAt: Date;
   purchasePrice: number | null; currency: string | null; categoryId: string | null; requireInspectionCode: boolean;
+  sortOrder: number;
   securityLevel: string | null; lookalikeClusterId: string | null; pullOffRisk: boolean | null;
   material: string | null; bauform: string | null; healthFlags: string | null; retentionNotes: string | null;
   version: number;
@@ -107,6 +113,7 @@ function toDeviceMetaView(d: DeviceViewRow, notes: NoteDTO[], iso: Iso): DeviceM
     purchasePrice: d.purchasePrice,
     currency: d.currency,
     requireInspectionCode: d.requireInspectionCode,
+    sortOrder: d.sortOrder,
     securityLevel: d.securityLevel,
     lookalikeClusterId: d.lookalikeClusterId,
     pullOffRisk: d.pullOffRisk,
@@ -135,7 +142,7 @@ export async function listDevicesV2(username: string, opts: ListDevicesOptions =
       // aktives Inventar erscheinen. Mit includeArchived:true trotzdem mitliefern.
       ...(opts.includeArchived ? {} : { archivedAt: null }),
     },
-    orderBy: [{ archivedAt: "asc" }, { createdAt: "asc" }],
+    orderBy: [{ archivedAt: "asc" }, ...DEVICE_LIST_ORDER],
     select: deviceViewSelect,
   });
   // includeNotes:false (K-10) spart den teuersten Teil des Calls — die (teils mehrfach verknüpften)
@@ -189,14 +196,14 @@ export interface SetDeviceMetaArgs extends DeviceRef {
 
 /** Nur die für Snapshot/Resolve nötigen Spalten — nicht der volle Geräte-Datensatz. */
 const metaResolveSelect = {
-  id: true, name: true, version: true, archivedAt: true, imageUrl: true,
+  id: true, name: true, version: true, archivedAt: true, imageUrl: true, categoryId: true,
   securityLevel: true, lookalikeClusterId: true, pullOffRisk: true,
   material: true, bauform: true, healthFlags: true, retentionNotes: true,
 } as const;
 
 type MetaRow = {
   id: string; name: string; version: number; archivedAt: Date | null; imageUrl: string | null;
-  securityLevel: string | null; lookalikeClusterId: string | null;
+  categoryId: string | null; securityLevel: string | null; lookalikeClusterId: string | null;
   pullOffRisk: boolean | null; material: string | null; bauform: string | null;
   healthFlags: string | null; retentionNotes: string | null;
 };
@@ -280,6 +287,11 @@ export const setDeviceMetaDef: WriteDef<SetDeviceMetaArgs, DeviceMetaView> = {
       ...(args.retentionNotes !== undefined ? { retentionNotes: args.retentionNotes } : {}),
       // archived (K-09): der Zustand liegt in archivedAt (DateTime?), nicht in einer bool-Spalte.
       ...(args.archived !== undefined ? { archivedAt: args.archived ? new Date() : null } : {}),
+      // Reaktiviert: ans Ende der Kategorie, wie in der Oberfläche — der alte Platz machte das Gerät
+      // sonst still zur Vorauswahl der Formulare.
+      ...(args.archived === false && d.archivedAt
+        ? { sortOrder: await nextDeviceSortOrder(tx, ctx.targetUserId, d.categoryId) }
+        : {}),
     };
     // No-op-Edit (keine Felder angegeben): nicht schreiben und v.a. die Version NICHT bumpen —
     // ein Bump würde die expectedVersion aller anderen Leser grundlos invalidieren.
@@ -312,21 +324,26 @@ export interface UpsertDeviceArgs {
   currency?: string | null;
   /** Verlangt eine Kontrolle mit diesem Gerät den handschriftlichen Code im Foto? */
   requireInspectionCode?: boolean;
+  /** Position innerhalb der Kategorie. Weggelassen: ein neues Gerät (oder eines, das die Kategorie
+   *  wechselt) kommt ans Ende, ein bestehendes behält seinen Platz. */
+  sortOrder?: number;
 }
 
 const inventoryResolveSelect = {
   id: true, name: true, version: true, archivedAt: true, description: true,
-  categoryId: true, purchasePrice: true, currency: true, requireInspectionCode: true,
+  categoryId: true, purchasePrice: true, currency: true, requireInspectionCode: true, sortOrder: true,
 } as const;
 
 type InventoryRow = {
   id: string; name: string; version: number; archivedAt: Date | null; description: string | null;
   categoryId: string | null; purchasePrice: number | null; currency: string | null; requireInspectionCode: boolean;
+  sortOrder: number;
 };
 
 const inventorySnapshot = (d: InventoryRow) => ({
   name: d.name, description: d.description, categoryId: d.categoryId,
   purchasePrice: d.purchasePrice, currency: d.currency, requireInspectionCode: d.requireInspectionCode,
+  sortOrder: d.sortOrder,
 });
 type InventorySnapshot = ReturnType<typeof inventorySnapshot>;
 
@@ -334,6 +351,7 @@ type InventorySnapshot = ReturnType<typeof inventorySnapshot>;
  *  dieselbe Projektion + Preis/Währungs-Prüfung wie ein Edit, statt eine zweite Kette zu bekommen. */
 const NEW_DEVICE_BASE: InventorySnapshot = {
   name: "", description: null, categoryId: null, purchasePrice: null, currency: null, requireInspectionCode: true,
+  sortOrder: 0,
 };
 
 /** Feld-Merge eines Inventar-Edits — die EINE Stelle, an der aus Args Spalten-Werte werden.
@@ -346,6 +364,7 @@ const inventoryData = (args: UpsertDeviceArgs): Partial<InventorySnapshot> => ({
   ...(args.purchasePrice !== undefined ? { purchasePrice: args.purchasePrice } : {}),
   ...(args.currency !== undefined ? { currency: args.currency || null } : {}),
   ...(args.requireInspectionCode !== undefined ? { requireInspectionCode: args.requireInspectionCode } : {}),
+  ...(args.sortOrder !== undefined ? { sortOrder: args.sortOrder } : {}),
 });
 
 const projectInventory = (before: InventorySnapshot, args: UpsertDeviceArgs): InventorySnapshot =>
@@ -397,6 +416,9 @@ export const upsertDeviceDef: WriteDef<UpsertDeviceArgs, DeviceMetaView> = {
   validate(args) {
     assertVersionRequiresId(args);
     if (!args.id && !args.name?.trim()) throw new Error("A new device requires `name`.");
+    if (args.sortOrder !== undefined && !Number.isInteger(args.sortOrder)) {
+      throw new Error("sortOrder must be an integer.");
+    }
     // Feld-für-Feld, was ohne den Bestand beurteilbar ist. Preis und Währung fehlen hier bewusst:
     // ihre Regel gilt dem projizierten Zustand und läuft darum in preview/apply (assertValidDevice).
     const code = validateDeviceInput({ name: args.name, description: args.description, currency: args.currency ?? undefined });
@@ -406,7 +428,10 @@ export const upsertDeviceDef: WriteDef<UpsertDeviceArgs, DeviceMetaView> = {
   async preview(ctx, args) {
     await assertOwnedCategory(prisma, ctx.targetUserId, args.categoryId);
     if (!args.id) {
-      const after = projectInventory(NEW_DEVICE_BASE, args);
+      const after = projectInventory(
+        { ...NEW_DEVICE_BASE, sortOrder: await nextDeviceSortOrder(prisma, ctx.targetUserId, args.categoryId || null) },
+        args,
+      );
       assertValidDevice(after);
       return { preview: { action: "create", device: after } };
     }
@@ -427,7 +452,13 @@ export const upsertDeviceDef: WriteDef<UpsertDeviceArgs, DeviceMetaView> = {
       // `name` kommt aus `inventoryData` (validate garantiert es) — der Cast bedient nur den Typ,
       // den Prisma für ein Pflichtfeld verlangt.
       const created = await tx.device.create({
-        data: { userId: ctx.targetUserId, ...inventoryData(args), name: args.name!.trim() },
+        data: {
+          userId: ctx.targetUserId,
+          // Ohne Angabe ans Ende der Kategorie — dieselbe Regel wie in der Oberfläche (#120).
+          sortOrder: args.sortOrder ?? await nextDeviceSortOrder(tx, ctx.targetUserId, args.categoryId || null),
+          ...inventoryData(args),
+          name: args.name!.trim(),
+        },
         select: deviceViewSelect,
       });
       return { newState: await deviceViewFrom(tx, ctx.targetUserId, created, false), resultRef: created.id };
@@ -439,6 +470,11 @@ export const upsertDeviceDef: WriteDef<UpsertDeviceArgs, DeviceMetaView> = {
     const before = inventorySnapshot(d);
     assertValidDevice(projectInventory(before, args));
     const data = inventoryData(args);
+    // Wechselt das Gerät die Kategorie ohne neue Position, kommt es dort ans Ende — die alte gilt in
+    // der neuen Kategorie nichts.
+    if (data.categoryId !== undefined && data.categoryId !== d.categoryId && data.sortOrder === undefined) {
+      data.sortOrder = await nextDeviceSortOrder(tx, ctx.targetUserId, data.categoryId);
+    }
     // No-op-Edit: nicht schreiben und v.a. die Version NICHT bumpen — ein Bump würde die
     // expectedVersion aller anderen Leser grundlos invalidieren.
     const row = Object.keys(data).length

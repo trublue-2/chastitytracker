@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { assertKeyholderOrAdmin } from "@/lib/authGuards";
 import { prisma } from "@/lib/prisma";
 import { deviceCategoriesEnabled } from "@/lib/constants";
-import { getUserTimezone } from "@/lib/queries";
+import { getUserTimezone, DEVICE_LIST_ORDER } from "@/lib/queries";
 import { formatDateTime, nowDatetimeLocal, toDateLocale, toDatetimeLocal } from "@/lib/utils";
 import { requestNowMs, strafbuchCached } from "@/lib/dashboardData";
 import { openOffensesOf, selectSubOffenses } from "@/lib/subOffenses";
@@ -70,7 +70,7 @@ export default async function AdminTaskPage({
           orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
           select: {
             id: true, name: true, color: true, icon: true,
-            devices: { where: { archivedAt: null }, orderBy: { createdAt: "asc" }, select: { id: true, name: true } },
+            devices: { where: { archivedAt: null }, orderBy: [...DEVICE_LIST_ORDER], select: { id: true, name: true } },
           },
         })
       : Promise.resolve([]),

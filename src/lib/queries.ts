@@ -180,7 +180,7 @@ export async function getBoxFormContext(userId: string): Promise<{ boxConfirm: b
   return { boxConfirm: true, boxName, requiresBolt: user?.lockRequiresBolt ?? false, boltAlways: false, boxes };
 }
 
-/** Returns active (non-archived) KG devices for a user, ordered by creation date.
+/** Returns active (non-archived) KG devices for a user, in their stored order (`DEVICE_LIST_ORDER`).
  *  KG-specific filter: includes only devices in the built-in KG category — Plug, Collar
  *  etc. are excluded because Verschluss/Öffnen-Flows operate on KG only. Devices without
  *  a category are also included for legacy data (pre-DeviceCategory migration safety). */
@@ -194,7 +194,7 @@ export async function getUserDeviceOptions(userId: string): Promise<DeviceOption
         { categoryId: null },
       ],
     },
-    orderBy: { createdAt: "asc" },
+    orderBy: [...DEVICE_LIST_ORDER],
     select: { id: true, name: true, imageUrl: true },
   });
 }
@@ -584,6 +584,11 @@ export const CATEGORY_LIST_SELECT = {
   trackingEnabled: true, requirePhoto: true, allowVorgaben: true, sortOrder: true, createdAt: true,
   _count: { select: { ...COUNTABLE_DEVICES_SELECT, vorgaben: true } },
 } as const;
+
+/** Reihenfolge der Geräte innerhalb einer Kategorie — die gespeicherte Position, bei Gleichstand das
+ *  Anlagedatum. Das ERSTE aktive Gerät ist die Vorauswahl der Erfassungs-Formulare (#120); jede Liste
+ *  und jede Auswahl nimmt diese Konstante, sonst sähe der Nutzer an zwei Stellen zwei Reihenfolgen. */
+export const DEVICE_LIST_ORDER = [{ sortOrder: "asc" }, { createdAt: "asc" }] as const;
 
 export const CATEGORY_LIST_ORDER = [
   { isBuiltIn: "desc" }, { sortOrder: "asc" }, { createdAt: "asc" },

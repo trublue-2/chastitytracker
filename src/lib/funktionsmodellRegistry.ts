@@ -591,6 +591,11 @@ export const FM_REGISTRY: FmEntry[] = [
     effect: "Soft-Delete: gesetzt = archiviert, aus Auswahllisten raus, Historie bleibt.",
     writers: ["sub", "admin", "mcp"], affects: ["Geräte", "Sessions/Statistik"],
   }),
+  s({
+    model: "Device", field: "sortOrder", domain: "geraete", scope: "standing",
+    effect: "Position innerhalb der Kategorie. Das oberste aktive Gerät ist die Vorauswahl der Erfassungs-Formulare; neue Geräte kommen ans Ende.",
+    writers: ["sub", "admin", "mcp"], affects: ["Oberfläche", "Geräte"], anchor: "listOrder.ts:nextDeviceSortOrder",
+  }),
   pk("Device"),
   owner("Device"),
   s({

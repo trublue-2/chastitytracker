@@ -230,6 +230,9 @@ export const DEVICE_CODES = [
   "DEVICE_NOT_ARCHIVED",
   "DEVICE_ARCHIVED_NOT_EDITABLE",
   "DEVICE_INVALID_CODE_REQUIREMENT",
+  // Umsortieren (Geräte wie Kategorien): die geschickte Liste ist nicht mehr der Bestand — ein
+  // zweites Fenster hat inzwischen angelegt, gelöscht oder verschoben. Neu laden, nicht raten.
+  "LIST_ORDER_STALE",
 ] as const;
 
 /**

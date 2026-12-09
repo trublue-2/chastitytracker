@@ -8,6 +8,7 @@ import { deleteUploadedFiles } from "@/lib/imageUtils";
 import { errorResponse, serviceFailure } from "@/lib/serviceResult";
 import { resolveOwnedCategory } from "@/lib/deviceCategoryService";
 import { removeDevice } from "@/lib/deviceService";
+import { nextDeviceSortOrder } from "@/lib/listOrder";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -48,7 +49,13 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       where: { id },
       // version: OCC-Token der MCP-Edits — jeder Device-Write bumpt es, damit ein Keyholder-Agent
       // mit expectedVersion auch UI-seitige Änderungen als Konflikt erkennt (siehe mcp/writeFramework).
-      data: { archivedAt: null, version: { increment: 1 } },
+      // Zurück ans Ende der Kategorie: der alte Platz stammt aus der Zeit vor dem Archivieren und
+      // machte das Gerät sonst still zur Vorauswahl der Formulare (#120).
+      data: {
+        archivedAt: null,
+        sortOrder: await nextDeviceSortOrder(prisma, device.userId, device.categoryId),
+        version: { increment: 1 },
+      },
     });
     return NextResponse.json(updated);
   }
@@ -85,7 +92,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (imageUrl !== undefined) data.imageUrl = imageUrl || null;
   if (purchasePrice !== undefined) data.purchasePrice = purchasePrice ?? null;
   if (currency !== undefined) data.currency = currency || null;
-  if (categoryId !== undefined) data.categoryId = categoryId || null;
+  if (categoryId !== undefined && (categoryId || null) !== device.categoryId) {
+    data.categoryId = categoryId || null;
+    // In der neuen Kategorie ans Ende — die alte Position gilt dort nichts.
+    data.sortOrder = await nextDeviceSortOrder(prisma, device.userId, categoryId || null);
+  }
 
   // Die Kontroll-Code-Pflicht ist KEIN Selbst-Feld: sie abzuschalten schwächt eine Kontrolle, und ein
   // Sub, der das an seinem eigenen Gerät darf, kontrolliert sich nicht mehr. Nur ein Keyholder/Admin

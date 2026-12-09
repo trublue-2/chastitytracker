@@ -6,7 +6,7 @@ vi.mock("@/lib/prisma", () => ({
   prisma: { adminUserRelationship: { findUnique: vi.fn() } },
 }));
 
-import { entryManageAccess } from "./keyholder";
+import { entryManageAccess, resolveManagedUser } from "./keyholder";
 import { prisma } from "@/lib/prisma";
 
 const relMock = prisma.adminUserRelationship.findUnique as unknown as ReturnType<typeof vi.fn>;
@@ -39,5 +39,23 @@ describe("entryManageAccess", () => {
   it("denies a non-owner, non-admin, non-keyholder", async () => {
     relMock.mockResolvedValue(null);
     expect(await entryManageAccess("stranger", "user", "sub")).toEqual({ allowed: false, elevated: false });
+  });
+});
+
+describe("resolveManagedUser", () => {
+  beforeEach(() => relMock.mockReset());
+  const as = (id: string, role = "user") => ({ user: { id, role } });
+
+  it("falls back to the own account when no (or an empty) userId is given", async () => {
+    expect(await resolveManagedUser(as("me"), undefined)).toEqual({ userId: "me", elevated: false });
+    expect(await resolveManagedUser(as("me"), "")).toEqual({ userId: "me", elevated: false });
+    expect(await resolveManagedUser(as("adm", "admin"), undefined)).toEqual({ userId: "adm", elevated: true });
+  });
+
+  it("allows a foreign account only with manage access", async () => {
+    relMock.mockResolvedValue({ id: "rel1" });
+    expect(await resolveManagedUser(as("kh"), "sub")).toEqual({ userId: "sub", elevated: true });
+    relMock.mockResolvedValue(null);
+    expect(await resolveManagedUser(as("stranger"), "sub")).toBeNull();
   });
 });
