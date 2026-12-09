@@ -40,6 +40,9 @@ interface Props {
   /** Hat der Sub überhaupt eine Box? `boxHold` taugt dafür nicht: es ist auch `null`, wenn eine Box
    *  existiert und folgt. Entscheidet, ob das Warn-Sheet sagt, dass der Riegel zubleibt. */
   hasBox?: boolean;
+  /** Serverseitig gefällt: liegt der Schlüssel in der Box (und ruht kein Gesundheits-Halt),
+   *  lehnt der Server eine Öffnung ab, die die Sperrzeit bräche (`boxForbidsBreakingOpen`). */
+  breakForbidden?: boolean;
   isEdit?: boolean;
   submitFn: (payload: OeffnenPayload) => Promise<SubmitResult>;
   onSuccess?: () => void;
@@ -52,7 +55,7 @@ interface Props {
 }
 
 export default function OeffnenFormCore({
-  initial, grundOptions, maxTime, tz, nowDefault, lockPeriod, cleaning, boxHold, hasBox = false,
+  initial, grundOptions, maxTime, tz, nowDefault, lockPeriod, cleaning, boxHold, hasBox = false, breakForbidden = false,
   isEdit = false, submitFn, onSuccess, onCancel, submitVariant = "semantic", submitLabel, defaultGrund,
   taskWarnings = [],
 }: Props) {
@@ -84,6 +87,8 @@ export default function OeffnenFormCore({
   // viertes Mal zu formulieren; genau so ist die Fenster-Prüfung anderswo verlorengegangen.
   const isPermittedCleaningOpening = grund === "REINIGUNG" && cleaningBlock === null;
   const openingBlockedByLockPeriod = hasActiveLockPeriod && !isPermittedCleaningOpening;
+  // Mit dem Schlüssel in der Box gibt es kein „Trotzdem eintragen": der Server lehnt ab.
+  const openingRefused = openingBlockedByLockPeriod && breakForbidden;
 
   /** Warum steht bei Grund „Reinigung" kein „max. X Minuten" da? Der Server nennt den Grund. */
   const cleaningHintKey =
@@ -131,6 +136,7 @@ export default function OeffnenFormCore({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!grund) { setError(t("grundRequired")); return; }
+    if (openingRefused) { setError(t("lockedBoxNoOpen")); return; }
     if (!note.trim()) { setError(t("commentRequired")); return; }
     if (isCleaningLimitReached) { setShowCleaningLimitWarning(true); return; }
     if (openingBlockedByLockPeriod) { setShowWarning(true); return; }
@@ -235,6 +241,7 @@ export default function OeffnenFormCore({
                     ? t("lockedWarningTextIndefinite")
                     : t("lockedWarningText", { date: new Date(lockPeriodEndsAt!).toLocaleString(dl, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: tz }) })}
                 </p>
+                {breakForbidden && <p className="text-neben text-sperrzeit mt-1">{t("lockedBoxNoOpen")}</p>}
               </div>
             </div>
           </Card>

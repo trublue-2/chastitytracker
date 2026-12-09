@@ -24,8 +24,17 @@ Bluetooth-Verbindung zugleich an; die Hersteller-App muss dafür beendet sein.
    Handy an der Box: Sub-Einstellungen → „Box" (`/api/box/ble?userId=<sub>`, Keyholderin des
    Subs oder Admin). Gekoppelt wird dem Sub, und wie bei ihm führt die Verbindung aus, was ansteht.
 2. **Die Box folgt den Einträgen** wie die Heimdall-Box: ein Verschluss setzt `pendingCommand =
-   "lock"`, eine erlaubte Öffnung `"open"` (`boxCommand.ts`). Eine verbotene Öffnung erzeugt kein
-   Kommando — die Box bleibt zu, der Eintrag dokumentiert den Bruch sofort.
+   "lock"`, eine erlaubte Öffnung `"open"` (`boxCommand.ts`). **Eine Öffnung, die eine laufende
+   Sperrzeit bräche, nimmt der Tracker gar nicht an**, solange der Schlüssel in der Box liegt
+   (`boxForbidsBreakingOpen`, Fehler `OPEN_LOCK_PERIOD_BOX`) — auch nicht mit Grund „Notfall".
+   Dieselbe Regel gilt für Heimdall (docs/heimdall-box.md). Meldet die Box den Riegel offen (Notfall-
+   Passwort der Hersteller-App, bei Heimdall ein Failsafe), bleibt die Öffnung eintragbar und wird
+   als Bruch gebucht: dann hat der Träger den Schlüssel tatsächlich.
+   Aufschliessen kann dann nur die Keyholderin (Öffnung = Freigabe, „Sofort aufschliessen",
+   Gesundheits-Halt). Früher wurde der Bruch gebucht und die Box zugehalten; danach galt aber keine
+   Sperrzeit mehr, und ein neuer Verschluss mit gleich folgendem „Öffnen" öffnete die Box doch
+   (Vorfall 05.12./08.12.2026). Liegt der Schlüssel NICHT in der Box (`keyInBox: false`), bleibt es
+   beim gebuchten Bruch ohne Kommando.
 3. **Der Tracker schaltet erst nach dem OK der Box um — in beide Richtungen.** Verschluss und
    Öffnung sind bei der LockMeBox immer erst ein AUFRUF (ohne Schalter): der Verschluss gilt mit
    „Riegel zu" (`lockAwaitsBolt`, docs/riegel-konzept.md), die Öffnung mit „Riegel offen"
