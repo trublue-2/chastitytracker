@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { listDeviceReferences } from "@/lib/deviceReferenceService";
 import { buildEnvelope, makeIso, matchByNameCI, resolveUserContext, type Envelope } from "@/lib/mcp/common";
+import { DEVICE_LIST_ORDER } from "@/lib/queries";
 
 /**
  * Die REFERENZBILDER eines Geräts — das Material, mit dem die Bilderkennung arbeitet.
@@ -54,7 +55,7 @@ export async function listReferences(username: string, args: { deviceName: strin
   const devices = await prisma.device.findMany({
     where: { userId, archivedAt: null },
     select: { id: true, name: true },
-    orderBy: { createdAt: "asc" },
+    orderBy: [...DEVICE_LIST_ORDER],
   });
   const device = matchByNameCI(devices, args.deviceName);
   if (!device) {

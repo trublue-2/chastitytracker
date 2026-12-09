@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { deviceCategoriesEnabled } from "@/lib/constants";
 import DevicesClient from "./DevicesClient";
 import { CATEGORY_QUERY_KEY } from "@/lib/categoryConstants";
+import { DEVICE_LIST_ORDER } from "@/lib/queries";
 
 export default async function DevicesPage({
   searchParams,
@@ -19,7 +20,7 @@ export default async function DevicesPage({
   const [devices, categories] = await Promise.all([
     prisma.device.findMany({
       where: { userId: session.user.id },
-      orderBy: [{ archivedAt: "asc" }, { createdAt: "asc" }],
+      orderBy: [{ archivedAt: "asc" }, ...DEVICE_LIST_ORDER],
       select: {
         id: true,
         name: true,

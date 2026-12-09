@@ -10,7 +10,7 @@ import OrgasmusForm from "../../OrgasmusForm";
 import WearForm from "../../WearForm";
 import { getTranslations } from "next-intl/server";
 import { toDatetimeLocal, nowDatetimeLocal } from "@/lib/utils";
-import { getUserDeviceOptions, getUserTimezone, getLatestKgEntry, getMobileDesktopMode } from "@/lib/queries";
+import { getUserDeviceOptions, getUserTimezone, getLatestKgEntry, getMobileDesktopMode, DEVICE_LIST_ORDER } from "@/lib/queries";
 import { entryManageAccess } from "@/lib/keyholder";
 import { sealRequiredForCode, inspectionCodeRequired } from "@/lib/kontrolleService";
 import { TYPE_STATS_KEYS } from "@/lib/constants";
@@ -62,7 +62,7 @@ export default async function EditEntryPage({
     entry.type === "WEAR_BEGIN" && entry.device?.categoryId
       ? prisma.device.findMany({
           where: { userId: entry.userId, categoryId: entry.device.categoryId, archivedAt: null },
-          orderBy: { createdAt: "asc" },
+          orderBy: [...DEVICE_LIST_ORDER],
           select: { id: true, name: true },
         })
       : Promise.resolve([]),

@@ -1,7 +1,7 @@
 import { clampBoxPhotoDeadline, setBoxPhotoDeadlineHours } from "@/lib/boxPhotoDueService";
 import { prisma } from "@/lib/prisma";
 import { INSPECTION_JOKER_USER_SELECT } from "@/lib/inspectionJoker";
-import { getUserDeviceOptions, getKeyholderLockPeriods, getKeyholderLockRequests, getIsLocked, openLockRequestWhere, isScheduledDirective, keyholderVisibleKontrolleWhere } from "@/lib/queries";
+import { getUserDeviceOptions, getKeyholderLockPeriods, getKeyholderLockRequests, getIsLocked, openLockRequestWhere, isScheduledDirective, keyholderVisibleKontrolleWhere, DEVICE_LIST_ORDER } from "@/lib/queries";
 import { isHiddenFromSub, computeDelayedTrigger } from "@/lib/delayedTrigger";
 import { conflictingLockSpecs, hasLockSpec } from "@/lib/lockSpec";
 import { createVerschlussAnforderung, updateLockPeriodEnd, updateLockRequest, mergeLockRequestPatch, withdrawVerschlussAnforderung, withdrawVerschlussAnforderungById, checkLockEnd, type UpdateLockRequestParams, type MergedLockRequest } from "@/lib/verschlussAnforderungService";
@@ -2857,7 +2857,7 @@ export interface EditTaskArgs {
 async function resolveAnyDeviceId(userId: string, categoryId: string | null, name: string): Promise<string> {
   const devices = await prisma.device.findMany({
     where: { userId, archivedAt: null, ...(categoryId ? { categoryId } : {}) },
-    orderBy: { createdAt: "asc" },
+    orderBy: [...DEVICE_LIST_ORDER],
     select: { id: true, name: true },
   });
   const match = matchByNameCI(devices, name);

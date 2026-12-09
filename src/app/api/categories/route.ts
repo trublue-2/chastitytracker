@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApi, deviceCategoriesGate } from "@/lib/authGuards";
-import { entryManageAccess } from "@/lib/keyholder";
+import { entryManageAccess, resolveManagedUser } from "@/lib/keyholder";
 import { errorResponse } from "@/lib/serviceResult";
 import { createCategory } from "@/lib/deviceCategoryService";
 import { validateCategoryInput } from "@/lib/categoryConstants";
@@ -67,16 +67,11 @@ export async function POST(req: NextRequest) {
   // in EINEM Vorgang, damit die Sackgasse gar nicht erst entstehen kann.
   const firstDeviceName = typeof body.firstDeviceName === "string" ? body.firstDeviceName.trim() : "";
 
-  let userId = session.user.id;
-  // Handelt der Aufrufer als Keyholder/Admin? Beim eigenen Konto ist ein Träger Eigentümer und damit
-  // NICHT erhaben (ein globaler Admin schon) — dieselbe Regel wie in `entryManageAccess`.
-  let elevated = session.user.role === "admin";
-  if (body.userId && body.userId !== session.user.id) {
-    const access = await entryManageAccess(session.user.id, session.user.role, body.userId);
-    if (!access.allowed) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    userId = body.userId;
-    elevated = access.elevated;
-  }
+  // Für wen, und als Keyholder/Admin? Beim eigenen Konto ist ein Träger Eigentümer und damit NICHT
+  // erhaben (ein globaler Admin schon) — dieselbe Regel wie in `entryManageAccess`.
+  const target = await resolveManagedUser(session, body.userId);
+  if (!target) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { userId, elevated } = target;
 
   const validationError = validateCategoryInput({ name, color, icon });
   if (validationError) return NextResponse.json({ error: validationError.error }, { status: 400 });

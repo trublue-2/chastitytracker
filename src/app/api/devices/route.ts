@@ -1,11 +1,13 @@
 import { uploadsLinkable } from "@/lib/uploadOwnership";
 import { NextRequest, NextResponse } from "next/server";
 import { requireApi } from "@/lib/authGuards";
-import { entryManageAccess } from "@/lib/keyholder";
+import { entryManageAccess, resolveManagedUser } from "@/lib/keyholder";
 import { prisma } from "@/lib/prisma";
 import { isValidImageUrl, validateDeviceInput } from "@/lib/constants";
 import { errorResponse, serviceFailure } from "@/lib/serviceResult";
 import { resolveOwnedCategory } from "@/lib/deviceCategoryService";
+import { DEVICE_LIST_ORDER } from "@/lib/queries";
+import { nextDeviceSortOrder } from "@/lib/listOrder";
 
 /**
  * GET /api/devices
@@ -35,7 +37,7 @@ export async function GET(req: NextRequest) {
       userId,
       ...(includeArchived ? {} : { archivedAt: null }),
     },
-    orderBy: [{ archivedAt: "asc" }, { createdAt: "asc" }],
+    orderBy: [{ archivedAt: "asc" }, ...DEVICE_LIST_ORDER],
     select: {
       id: true,
       name: true,
@@ -64,16 +66,11 @@ export async function POST(req: NextRequest) {
   const { name, description, imageUrl, purchasePrice, currency, categoryId, requireInspectionCode } = body;
 
   // Admin OR keyholder of the target may create devices for that user
-  let userId = session.user.id;
-  // Handelt der Aufrufer als Keyholder/Admin? Für das eigene Gerät ist nur ein globaler Admin
-  // erhaben — dieselbe Staffelung wie in `entryManageAccess`, die die PATCH-Route benutzt.
-  let elevated = session.user.role === "admin";
-  if (body.userId && body.userId !== session.user.id) {
-    const access = await entryManageAccess(session.user.id, session.user.role, body.userId);
-    if (!access.allowed) return errorResponse(403, "FORBIDDEN");
-    userId = body.userId;
-    elevated = access.elevated;
-  }
+  // Für wen, und als Keyholder/Admin? Für das eigene Gerät ist nur ein globaler Admin erhaben —
+  // dieselbe Staffelung wie in `entryManageAccess`, die die PATCH-Route benutzt.
+  const target = await resolveManagedUser(session, body.userId);
+  if (!target) return errorResponse(403, "FORBIDDEN");
+  const { userId, elevated } = target;
 
   // Feld-Prüfung im Service — dieselbe Kette bedient die PATCH-Route und den MCP-Write. Beim
   // Anlegen sind die Body-Werte zugleich die effektiven (es gibt keinen Bestand zu erben).
@@ -106,6 +103,9 @@ export async function POST(req: NextRequest) {
       purchasePrice: purchasePrice ?? null,
       currency: currency || null,
       categoryId: categoryId || null,
+      // Ans Ende der Kategorie: die Vorauswahl der Formulare ist das OBERSTE Gerät (#120), ein neues
+      // darf sie nicht still übernehmen.
+      sortOrder: await nextDeviceSortOrder(prisma, userId, categoryId || null),
       ...(requireInspectionCode !== undefined ? { requireInspectionCode } : {}),
     },
   });

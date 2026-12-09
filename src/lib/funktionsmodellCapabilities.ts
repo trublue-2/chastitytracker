@@ -450,9 +450,9 @@ export const FM_CAPABILITIES: FmCapability[] = [
   // ── Geräte ─────────────────────────────────────────────────────────────────────────────────
   c({
     id: "device-manage", mechanic: "Geräte", title: "Geräte verwalten",
-    what: "Anlegen, benennen, beschreiben, einer Kategorie zuordnen und archivieren.",
+    what: "Anlegen, benennen, beschreiben, einer Kategorie zuordnen, innerhalb der Kategorie ordnen und archivieren.",
     actors: ["sub", "admin", "mcp"], surfaces: ["sub-ui", "admin-ui", "mcp"],
-    routes: ["/api/devices", "/api/devices/[id]"], tools: ["get_devices", "upsert_device"],
+    routes: ["/api/devices", "/api/devices/[id]", "/api/devices/order"], tools: ["get_devices", "upsert_device"],
     note: "Die Code-Pflicht je Gerät darf nur der Keyholder umlegen.",
   }),
   c({
@@ -487,7 +487,7 @@ export const FM_CAPABILITIES: FmCapability[] = [
     id: "category-manage", mechanic: "Geräte", title: "Kategorien verwalten",
     what: "Anlegen, benennen, einfärben und sortieren. Die drei Regeln — Zeiterfassung, Pflichtfoto, Trainingsziele erlaubt — darf nur der Keyholder umlegen.",
     actors: ["sub", "admin", "mcp"], surfaces: ["sub-ui", "admin-ui", "mcp"],
-    routes: ["/api/categories", "/api/categories/[id]"], tools: ["upsert_category"],
+    routes: ["/api/categories", "/api/categories/[id]", "/api/categories/order"], tools: ["upsert_category"],
     note: "Die eingebaute Kategorie lässt sich nicht löschen, und ihre drei Regeln sind für niemanden änderbar. Kategorien führen kein Versions-Token — hier gilt last write wins.",
   }),
   c({

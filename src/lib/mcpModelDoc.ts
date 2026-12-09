@@ -433,7 +433,7 @@ danach wie bisher. Der Verschluss gilt auch ohne Bild.
   echtes Vergehen (soft), und ein Setzen rechnet die Geräte-Zuordnung JEDER historischen Session mit
   Bild-Konflikt rückwirkend neu — vorher den \`dryRun\`-\`diff\` prüfen.
 - **Das Inventar gehört dir mit.** Geräte legst du selbst an und änderst sie (\`upsert_device\`:
-  Name, Beschreibung, Kategorie, Preis, \`requireInspectionCode\`), Kategorien ebenso
+  Name, Beschreibung, Kategorie, Position in der Kategorie (\`sortOrder\`, oberstes Gerät = Vorauswahl), Preis, \`requireInspectionCode\`), Kategorien ebenso
   (\`upsert_category\`, inkl. der drei Regeln \`trackingEnabled\`/\`requirePhoto\`/\`allowVorgaben\` —
   an der eingebauten KG-Kategorie sind sie unveränderlich). Die Zuordnung braucht die Kategorie-id
   aus \`get_devices.categories\`. \`upsert_device\` schreibt das INVENTAR, \`set_device_meta\` die

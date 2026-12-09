@@ -18,6 +18,7 @@ import { categoryStyle } from "@/lib/categoryConstants";
 import CategoryIconRender from "@/app/components/CategoryIcon";
 import CategoryFormSheet from "./CategoryFormSheet";
 import { parseApiError } from "@/lib/apiClient";
+import { useListReorder, listOrderAt, type ListOrder } from "@/app/hooks/useListReorder";
 
 export interface CategoryRow {
   id: string;
@@ -27,7 +28,6 @@ export interface CategoryRow {
   icon: string;
   isBuiltIn: boolean;
   trackingEnabled: boolean;
-  sortOrder: number;
   createdAt: string;
   deviceCount: number;
   vorgabeCount: number;
@@ -60,6 +60,8 @@ export default function CategoriesClient({ categories: initial, userId, username
   const [editCategory, setEditCategory] = useState<CategoryRow | null>(null);
   const [deleteModal, setDeleteModal] = useState<CategoryRow | null>(null);
   const [deleting, setDeleting] = useState(false);
+  // Das Ziel-Konto reist im Body mit — im Admin-Modus ordnet die Keyholderin die Kategorien des Subs.
+  const reorder = useListReorder("/api/categories/order", userId ? { userId } : {});
 
   function openAdd() {
     setEditCategory(null);
@@ -79,31 +81,6 @@ export default function CategoriesClient({ categories: initial, userId, username
   function handleSaved() {
     closeForm();
     router.refresh();
-  }
-
-  /** Swap sortOrder of two adjacent custom categories. Sends two PATCH calls and refreshes. */
-  async function handleSwap(a: CategoryRow, b: CategoryRow) {
-    try {
-      const [resA, resB] = await Promise.all([
-        fetch(`/api/categories/${a.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sortOrder: b.sortOrder }),
-        }),
-        fetch(`/api/categories/${b.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sortOrder: a.sortOrder }),
-        }),
-      ]);
-      if (!resA.ok || !resB.ok) {
-        toast.error(tCommon("error"));
-        return;
-      }
-      router.refresh();
-    } catch {
-      toast.error(tCommon("networkError"));
-    }
   }
 
   async function handleDelete() {
@@ -170,7 +147,7 @@ export default function CategoriesClient({ categories: initial, userId, username
           categories={initial}
           onEdit={openEdit}
           onDelete={(c) => setDeleteModal(c)}
-          onSwap={handleSwap}
+          reorder={reorder}
         />
       )}
 
@@ -203,16 +180,17 @@ function CategoryList({
   categories,
   onEdit,
   onDelete,
-  onSwap,
+  reorder,
 }: {
   categories: CategoryRow[];
   onEdit: (c: CategoryRow) => void;
   onDelete: (c: CategoryRow) => void;
-  onSwap: (a: CategoryRow, b: CategoryRow) => void;
+  reorder: ReturnType<typeof useListReorder>;
 }) {
   const t = useTranslations("categories");
   const builtIn = categories.filter((c) => c.isBuiltIn);
   const custom = categories.filter((c) => !c.isBuiltIn);
+  const customIds = custom.map((c) => c.id);
   return (
     <div className="flex flex-col gap-5">
       {builtIn.length > 0 && (
@@ -227,13 +205,13 @@ function CategoryList({
       {custom.length > 0 && (
         <Section title={t("sectionCustom")}>
           <ul className="flex flex-col gap-3">
-            {custom.map((c, i) => (
+            {custom.map((c) => (
               <CategoryRowItem
                 key={c.id}
                 category={c}
                 onEdit={onEdit}
                 onDelete={onDelete}
-                order={custom.length < 2 ? undefined : { index: i, count: custom.length, onMove: (dir) => onSwap(c, custom[i + dir]) }}
+                order={listOrderAt(reorder, customIds, c.id)}
               />
             ))}
           </ul>
@@ -253,7 +231,7 @@ function CategoryRowItem({
   onEdit: (c: CategoryRow) => void;
   onDelete: (c: CategoryRow) => void;
   /** Nur die eigenen Kategorien lassen sich ordnen; die Ränder sperrt `ReorderButtons` selbst. */
-  order?: { index: number; count: number; onMove: (dir: -1 | 1) => void };
+  order?: ListOrder;
 }) {
   const t = useTranslations("categories");
   const style = categoryStyle(c.color);
@@ -291,13 +269,7 @@ function CategoryRowItem({
           </div>
           <div className="flex items-center gap-1 shrink-0">
             {order && (
-              <ReorderButtons
-                index={order.index}
-                count={order.count}
-                onMove={order.onMove}
-                upLabel={t("moveUp")}
-                downLabel={t("moveDown")}
-              />
+              <ReorderButtons {...order} upLabel={t("moveUp")} downLabel={t("moveDown")} />
             )}
             <button
               type="button"

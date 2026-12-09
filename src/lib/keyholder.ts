@@ -49,6 +49,18 @@ export async function entryManageAccess(
   return { allowed: keyholder, elevated: keyholder };
 }
 
+/** Wessen Daten bearbeitet der Aufrufer? `requested` (meist `body.userId`) fehlt oder ist leer = die
+ *  eigenen. Eine fremde Kennung nur mit {@link entryManageAccess}; `elevated` sagt, ob er dabei als
+ *  Keyholder/Admin handelt (beim eigenen Konto nur ein globaler Admin). `null` = verboten. */
+export async function resolveManagedUser(
+  session: { user: { id: string; role: string } },
+  requested: unknown,
+): Promise<{ userId: string; elevated: boolean } | null> {
+  const ownerId = typeof requested === "string" && requested ? requested : session.user.id;
+  const access = await entryManageAccess(session.user.id, session.user.role, ownerId);
+  return access.allowed ? { userId: ownerId, elevated: access.elevated } : null;
+}
+
 /** Cheap existence check — does this user keyhold anyone? For the header nav (runs on every page). */
 export async function controlsAnySub(keyholderId: string): Promise<boolean> {
   const rel = await prisma.adminUserRelationship.findFirst({
