@@ -129,8 +129,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return session;
     },
   },
+  // Eigene Fehlerseite: die eingebaute von Auth.js antwortet bei unbekannten
+  // Aufrufen (z.B. GET /api/auth/signin/credentials von Scannern) mit 500.
+  // Folge: auch echte Auth-Konfigurationsfehler werden zum Redirect und
+  // stehen nur noch als [auth][error] im Container-Log.
   pages: {
     signIn: "/login",
+    error: "/login",
   },
   session: {
     strategy: "jwt",
