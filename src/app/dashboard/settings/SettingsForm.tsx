@@ -29,6 +29,7 @@ import LockmeboxConnect from "@/app/components/LockmeboxConnect";
 import BoxRemoveButton from "./BoxRemoveButton";
 import BoxFirmwareSwap from "./BoxFirmwareSwap";
 import TelegramSettings from "./TelegramSettings";
+import WebhookSettings from "./WebhookSettings";
 import PushAllowRow from "./PushAllowRow";
 import AndroidAppRow from "./AndroidAppRow";
 import AppLockRow from "./AppLockRow";
@@ -36,7 +37,7 @@ import ConfirmDialog from "@/app/components/ConfirmDialog";
 import type { SettingsFormProps } from "./getSettingsProps";
 import { formColCls } from "@/app/components/inputStyles";
 
-export default function SettingsForm({ username, email, locale, timezone, startPage, showStartPage, controlledSubs, isAdmin, hideOwnTracker, notifyMail, notifyPush, notifyTelegram, telegramConfigured, telegramLinked, mailReachable, mailBlocked, pushReachable, mailConfigured, version, buildDate, feedback, census, androidAppUrl, weight, journal, box, instanceSections }: SettingsFormProps & {
+export default function SettingsForm({ username, email, locale, timezone, startPage, showStartPage, controlledSubs, isAdmin, hideOwnTracker, notifyMail, notifyPush, notifyTelegram, telegramConfigured, telegramLinked, mailReachable, mailBlocked, pushReachable, mailConfigured, webhook, version, buildDate, feedback, census, androidAppUrl, weight, journal, box, instanceSections }: SettingsFormProps & {
   /** Abschnitte, die der INSTANZ gehören statt der Person — heute die Foto-Prüfung. Nur die
    *  Admin-Seite reicht sie herein; im Träger-Bereich bleibt die Maske rein persönlich. Innerhalb
    *  des `<main>`, damit sie in derselben Spalte und Landmarke stehen wie der Rest. */
@@ -207,6 +208,9 @@ export default function SettingsForm({ username, email, locale, timezone, startP
     telegram: notifyTelegram,
   });
   const [telegramLinkedValue, setTelegramLinkedValue] = useState(telegramLinked);
+  // Die gespeicherte Webhook-Adresse — hier gehalten wie die Telegram-Verbindung, weil die Kopfzeile
+  // der Zeile sie braucht; das Eingabefeld und die Stufe hält `WebhookSettings` selbst.
+  const [webhookUrl, setWebhookUrl] = useState(webhook?.url ?? null);
   const [messageNotifyError, setMessageNotifyError] = useState<string | null>(null);
 
   // Optimistik, selektives Schreiben und Fehler-Behandlung stecken im geteilten Hook.
@@ -486,6 +490,26 @@ export default function SettingsForm({ username, email, locale, timezone, startP
                 (FormError blendet sich bei leerer Meldung selbst aus). */}
             <FormError message={noExternalChannel ? tm("allChannelsOffWarning") : null} />
           </div>
+
+          {/* Die eigene Webhook-Adresse — nach den Stufen und nicht bei den drei Verbindungen oben:
+              sie erreicht keinen Menschen, sondern eine Automation, und zählt deshalb weder für die
+              Warnung „kein Kanal trägt" noch für den Frist-Rückfall. Nur, wenn die Instanz
+              Nutzer-Adressen erlaubt. */}
+          {webhook && (
+            <ExpandRow
+              label={t("webhookRow")}
+              subtitle={webhookUrl ? t("webhookStatusOn") : t("webhookStatusOff")}
+              open={expanded === "webhook"}
+              onToggle={() => toggle("webhook")}
+            >
+              <WebhookSettings
+                savedUrl={webhookUrl}
+                onSavedChange={setWebhookUrl}
+                initialLevel={webhook.level}
+                levelOptions={levelOptions}
+              />
+            </ExpandRow>
+          )}
 
           {/* HIER stand die Design-Einstellung: hell/dunkel je Bereich und der Farbton der App.
               Beides ist entfallen, nicht verschoben. Die Farbwelt ist ab v6 keine Vorliebe mehr,

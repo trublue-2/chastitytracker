@@ -272,7 +272,7 @@ export async function sendOrgasmusAnforderungNotifications(opts: {
 
   // Nachricht des Keyholders bleibt an der Direktive; der Posteingang verlinkt sie nur.
   // Mail/Push/Telegram folgen dem Kanal-Schalter des Empfängers, die Zeile entsteht immer.
-  const { badge, channels } = await recordInboxDelivery({
+  const { badge, channels, webhook } = await recordInboxDelivery({
     subjectUserId: user.id,
     bodyKey: istAnweisung ? "orgasmAnweisungIntro" : "orgasmGelegenheitIntro",
     actor,
@@ -316,5 +316,5 @@ export async function sendOrgasmusAnforderungNotifications(opts: {
   if (artLabel) pushParts.push(artLabel);
   if (message?.trim()) pushParts.push(message.trim());
   const pushBody = pushParts.join(" · ");
-  await deliverToChannels(user, channels, { mail: buildMail, title: betreff, body: pushBody, url: "/dashboard", badge });
+  await deliverToChannels(user, channels, { mail: buildMail, title: betreff, body: pushBody, url: "/dashboard", badge, webhook });
 }

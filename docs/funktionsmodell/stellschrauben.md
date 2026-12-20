@@ -3,7 +3,7 @@
 <!-- GENERIERT — nicht von Hand ändern. Quelle: prisma/schema.prisma +
      src/lib/funktionsmodellRegistry.ts · neu erzeugen: `npm run funktionsmodell` -->
 
-Jedes Feld, das Verhalten steuert: 158 Stellschrauben über 42 Modelle.
+Jedes Feld, das Verhalten steuert: 160 Stellschrauben über 42 Modelle.
 Typ und Default stammen aus dem Schema, die Bedeutung aus der Registry — beides wird bei jedem
 Testlauf gegeneinander geprüft, ein neues Feld ohne Eintrag lässt `npm test` fehlschlagen.
 
@@ -207,6 +207,8 @@ Steckbrief: [75-benachrichtigungen.md](75-benachrichtigungen.md)
 | `User.notifyMail` | String | `"all"` | dauerhaft | Wie laut die Mail sein darf: `all` alles, `important` nur Wichtiges und Fristen, `off` nichts. Gilt für JEDE Meldung an diese Person — auch für die über ihre Träger. Eine Frist erreicht sie notfalls trotzdem über jeden erreichbaren Kanal. | Sub | Benachrichtigungen | `deliveryChannels.ts` |
 | `User.notifyPush` | String | `"all"` | dauerhaft | Dieselbe Stufe für Push (Web-Push und native Geräte). | Sub | Benachrichtigungen | `deliveryChannels.ts` |
 | `User.notifyTelegram` | String | `"all"` | dauerhaft | Dieselbe Stufe für Telegram — erreicht nur, wer seinen Chat verknüpft hat. | Sub | Benachrichtigungen | `telegram.ts:sendTelegram` |
+| `User.webhookUrl` | String? | — | dauerhaft | Eigene Webhook-Adresse für Automationen (z.B. Home Assistant): jede Meldung an diese Person geht zusätzlich als JSON dorthin. Wirkt nur, wenn der Betreiber Nutzer-Adressen freischaltet; zählt nie als zugestellt für eine Frist. | Sub | Benachrichtigungen | `webhook.ts:webhookTargets` |
+| `User.notifyWebhook` | String | `"important"` | dauerhaft | Dieselbe Stufe für die eigene Webhook-Adresse, Vorgabe „Nur Wichtiges“. | Sub | Benachrichtigungen | `webhook.ts:webhookTargets` |
 | `NotificationPreference.mail` | Boolean | `true` | dauerhaft | Ob die Wiege-Erinnerung per Mail zugestellt wird. Seit dem Stufen-Modell der EINZIGE Schalter dieser Art: alles andere folgt den Kanal-Stufen des Empfängers (`User.notifyMail` …). | Sub | Benachrichtigungen | `notificationPrefs.ts` |
 | `NotificationPreference.push` | Boolean | `true` | dauerhaft | Dasselbe für Push (Web-Push und native Geräte). | Sub | Benachrichtigungen | `notificationPrefs.ts` |
 | `NotificationPreference.telegram` | Boolean | `true` | dauerhaft | Dasselbe für Telegram — erreicht nur Empfänger mit verknüpftem Chat. | Sub | Benachrichtigungen | `telegram.ts:sendTelegram` |

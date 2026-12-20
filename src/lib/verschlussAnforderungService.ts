@@ -315,7 +315,7 @@ export async function sendVerschlussAnforderungNotifications(opts: {
   // `edit_lock_request` bliebe sonst neben einer veralteten Kopie stehen.
   // Wie bei der Kontrolle: Mail/Push/Telegram folgen dem Kanal-Schalter des Empfängers, die
   // Posteingangs-Zeile entsteht immer.
-  const { badge, channels } = await recordInboxDelivery({
+  const { badge, channels, webhook } = await recordInboxDelivery({
     subjectUserId: user.id,
     bodyKey: art === "SPERRZEIT" ? "lockPeriodSetBody" : "lockRequestBody",
     actor,
@@ -373,7 +373,7 @@ export async function sendVerschlussAnforderungNotifications(opts: {
   }
   if (message?.trim()) pushParts.push(message.trim());
   const pushBody = pushParts.join(" · ");
-  await deliverToChannels(user, channels, { mail: buildMail, title: pushTitle, body: pushBody, url: "/dashboard", badge });
+  await deliverToChannels(user, channels, { mail: buildMail, title: pushTitle, body: pushBody, url: "/dashboard", badge, webhook });
 }
 
 /**

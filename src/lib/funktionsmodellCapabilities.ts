@@ -624,6 +624,12 @@ export const FM_CAPABILITIES: FmCapability[] = [
     note: "Selbstbedienung des Subs, kein Keyholder-Feld — deshalb kein MCP-Weg (die KI verknüpft keinen eigenen Chat). Wie laut der Kanal sein darf, sagt seine Stufe (`notify-prefs-sub`).",
   }),
   c({
+    id: "user-webhook", mechanic: "Benachrichtigungen", title: "Eigener Webhook",
+    what: "Eigene Adresse, an die jede Meldung zusätzlich als JSON geht (z.B. Home Assistant), mit eigener Stufe und Testaufruf. Daneben eine Instanz-Adresse aus der `.env` für alle Nutzer.",
+    actors: ["sub"], surfaces: ["sub-ui"], routes: ["/api/settings/webhook"],
+    note: "Nur, wenn der Betreiber `WEBHOOK_ALLOW_USER_URLS` setzt — auf Portal-Instanzen nie; interne Ziele zusätzlich nur mit `WEBHOOK_ALLOW_PRIVATE_URLS`. Selbstbedienung wie Telegram, deshalb kein MCP-Weg. Zählt nie als zugestellt für eine Frist.",
+  }),
+  c({
     id: "telegram-webhook", mechanic: "Benachrichtigungen", title: "Telegram-Webhook",
     what: "Nimmt `/start <token>` des Bots entgegen und schreibt die Chat-ID an den Nutzer.",
     actors: ["system"], surfaces: ["extern"], routes: ["/api/telegram/webhook"],

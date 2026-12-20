@@ -822,6 +822,16 @@ export const FM_REGISTRY: FmEntry[] = [
     effect: "Dieselbe Stufe für Telegram — erreicht nur, wer seinen Chat verknüpft hat.",
     writers: ["sub"], affects: ["Benachrichtigungen"], anchor: "telegram.ts:sendTelegram",
   }),
+  s({
+    model: "User", field: "webhookUrl", domain: "benachrichtigung", scope: "standing",
+    effect: "Eigene Webhook-Adresse für Automationen (z.B. Home Assistant): jede Meldung an diese Person geht zusätzlich als JSON dorthin. Wirkt nur, wenn der Betreiber Nutzer-Adressen freischaltet; zählt nie als zugestellt für eine Frist.",
+    writers: ["sub"], affects: ["Benachrichtigungen"], anchor: "webhook.ts:webhookTargets",
+  }),
+  s({
+    model: "User", field: "notifyWebhook", domain: "benachrichtigung", scope: "standing",
+    effect: "Dieselbe Stufe für die eigene Webhook-Adresse, Vorgabe „Nur Wichtiges“.",
+    writers: ["sub"], affects: ["Benachrichtigungen"], anchor: "webhook.ts:webhookTargets",
+  }),
 
   // ── NotificationPreference ─────────────────────────────────────────────────────────────────
   s({

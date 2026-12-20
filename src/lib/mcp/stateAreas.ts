@@ -105,7 +105,7 @@ export const STATE_TABLES: readonly StateTable[] = [
     // die er ohne Zutun eines Menschen umschreibt.
     ignoreColumns: [
       "passwordHash", "email", "role", "createdAt", "startPage", "notifyMail", "notifyPush",
-      "notifyTelegram", "hideOwnTracker", "locale", "telegramChatId", "dashboardLayout",
+      "notifyTelegram", "webhookUrl", "notifyWebhook", "hideOwnTracker", "locale", "telegramChatId", "dashboardLayout",
       "emailBounceCount", "emailLastBounceAt", "emailBlockedAt", "quickSettings", "noticeSeenVersion", "photoAnalysisNoticeSeen", "autoInspectionPlannedFor", "weightReminderMark",
     ],
   },

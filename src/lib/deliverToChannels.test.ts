@@ -16,6 +16,10 @@ vi.mock("@/lib/serverLog", () => ({ structuredLog: vi.fn() }));
 vi.mock("@/lib/deliveryChannels", () => ({
   deliveryChannels: vi.fn(async () => ({ mail: true, push: true, telegram: true })),
 }));
+vi.mock("@/lib/webhook", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./webhook")>()),
+  postWebhook: vi.fn(),
+}));
 vi.mock("@/lib/messageService", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./messageService")>()),
   recordInboxDelivery: vi.fn(async () => ({ badge: 1, channels: { mail: true, push: true, telegram: true } })),
@@ -29,14 +33,16 @@ import { structuredLog } from "@/lib/serverLog";
 import { prisma } from "@/lib/prisma";
 import { APP_NAME } from "@/lib/constants";
 import { appBaseUrl } from "@/lib/mail";
+import { postWebhook } from "@/lib/webhook";
 
 type Spy = ReturnType<typeof vi.fn>;
 const mail = sendMailSafe as unknown as Spy;
 const push = sendPushToUser as unknown as Spy;
 const telegram = sendTelegram as unknown as Spy;
 const log = structuredLog as unknown as Spy;
+const webhook = postWebhook as unknown as Spy;
 
-const RECIPIENT = { id: "u1", email: "sub@example.org", telegramChatId: "chat-1" };
+const RECIPIENT = { id: "u1", email: "sub@example.org", telegramChatId: "chat-1", username: "sub", webhookUrl: null, notifyWebhook: "important" };
 const ALL = { mail: true, push: true, telegram: true };
 const CONTENT = { mail: () => ({ subject: "Betreff", html: "<p>x</p>" }), title: "Titel", body: "Text", url: "/x", badge: 2 };
 
@@ -45,8 +51,12 @@ beforeEach(() => {
   mail.mockResolvedValue(undefined);
   push.mockResolvedValue(undefined);
   telegram.mockResolvedValue(undefined);
+  webhook.mockResolvedValue(undefined);
 });
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
 
 describe("deliverToChannels", () => {
   it("setzt den Anwendungsnamen vor den Betreff und gibt Titel und Text an Push und Telegram", async () => {
@@ -103,6 +113,29 @@ describe("deliverToChannels", () => {
     await done;
     expect(finished).toBe(true);
     expect(log).toHaveBeenCalledWith("notify", "channel_deadline", expect.objectContaining({ channel: "mail" }));
+  });
+});
+
+describe("deliverToChannels — Webhook", () => {
+  const EVENT = { event: "inspection_requested", category: "inspection", priority: "deadline" as const };
+  const NONE = { mail: false, push: false, telegram: false };
+
+  it("geht auch, wenn alle drei Kanäle aus sind — er hat seine eigene Stufe", async () => {
+    vi.stubEnv("WEBHOOK_URL", "http://ha.local/hook");
+    await deliverToChannels(RECIPIENT, NONE, { ...CONTENT, webhook: EVENT });
+    expect(webhook).toHaveBeenCalledOnce();
+    const [target, body] = webhook.mock.calls[0];
+    expect(target).toEqual({ url: "http://ha.local/hook", allowPrivate: true });
+    expect(JSON.parse(body)).toMatchObject({ event: "inspection_requested", user: "sub", title: "Titel", body: "Text" });
+  });
+
+  it("ohne Ereignis geht keiner (Code-Wiederholung), und ein Fehler steht nur im Log", async () => {
+    vi.stubEnv("WEBHOOK_URL", "http://ha.local/hook");
+    await deliverToChannels(RECIPIENT, ALL, CONTENT);
+    expect(webhook).not.toHaveBeenCalled();
+    webhook.mockRejectedValue(new Error("webhook answered 500"));
+    await expect(deliverToChannels(RECIPIENT, ALL, { ...CONTENT, webhook: EVENT })).resolves.toBeUndefined();
+    expect(log).toHaveBeenCalledWith("notify", "channel_failed", expect.objectContaining({ channel: "webhook" }));
   });
 });
 

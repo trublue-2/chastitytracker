@@ -648,7 +648,7 @@ export async function sendKontrolleNotification(opts: {
   // Kontrolle und liest ihn beim Anzeigen frisch von dort.
   // Mail, Push und Telegram hängen am Kanal-Schalter des Empfängers, wie jede Meldung mit eigener
   // Posteingangs-Zeile (`recordInboxDelivery`); die Zeile selbst entsteht immer.
-  const { badge, channels } = await recordInboxDelivery({
+  const { badge, channels, webhook } = await recordInboxDelivery({
     subjectUserId: user.id,
     bodyKey: "inspectionRequestedMessage",
     actor,
@@ -678,6 +678,7 @@ export async function sendKontrolleNotification(opts: {
     body: push.body,
     url: formPath,
     badge,
+    webhook,
   });
 }
 

@@ -6,7 +6,7 @@
 Was der Tracker kann — flach aufgelistet, nach Mechanik gruppiert. Für den Betrieb, nicht für
 Endnutzer: die Spalte **Endpunkt** nennt die API-Route bzw. das MCP-Werkzeug dahinter.
 
-123 Funktionen über 19 Mechaniken, davon 14 ohne jede Bedienung — sie laufen von selbst.
+124 Funktionen über 19 Mechaniken, davon 14 ohne jede Bedienung — sie laufen von selbst.
 
 **Wer** ist der Auslöser, **Wo** die Oberfläche. Eine Funktion mit zwei Oberflächen ist EINE
 Funktion: „Kontrolle anfordern" gibt es in der App und über den MCP, und beide Wege enden im
@@ -203,6 +203,7 @@ Steckbrief: [75-benachrichtigungen.md](75-benachrichtigungen.md)
 |---|---|---|---|---|
 | **Eigene Benachrichtigungen einstellen** | Je Kanal (Mail, Push, Telegram) eine Stufe: alles, nur Wichtiges oder aus. Dazu der eigene Schalter der Wiege-Erinnerung. <br>*Die Stufe gehört dem EMPFÄNGER und gilt auch für Meldungen über seine Träger. Das frühere Raster am Sub, das die Meldungen an seine Keyholder steuerte, ist damit entfallen — wer was hören will, entscheidet jeder für sich.* | Sub | App (Träger) | `/api/settings/notify-levels` `/api/settings/notifications` |
 | **Telegram verbinden** | Verknüpft den eigenen Telegram-Chat als dritten Kanal (Deep-Link + `/start`-Token) und koppelt ihn wieder ab. <br>*Selbstbedienung des Subs, kein Keyholder-Feld — deshalb kein MCP-Weg (die KI verknüpft keinen eigenen Chat). Wie laut der Kanal sein darf, sagt seine Stufe (`notify-prefs-sub`).* | Sub | App (Träger) | `/api/settings/telegram` |
+| **Eigener Webhook** | Eigene Adresse, an die jede Meldung zusätzlich als JSON geht (z.B. Home Assistant), mit eigener Stufe und Testaufruf. Daneben eine Instanz-Adresse aus der `.env` für alle Nutzer. <br>*Nur, wenn der Betreiber `WEBHOOK_ALLOW_USER_URLS` setzt — auf Portal-Instanzen nie; interne Ziele zusätzlich nur mit `WEBHOOK_ALLOW_PRIVATE_URLS`. Selbstbedienung wie Telegram, deshalb kein MCP-Weg. Zählt nie als zugestellt für eine Frist.* | Sub | App (Träger) | `/api/settings/webhook` |
 | **Telegram-Webhook** | Nimmt `/start <token>` des Bots entgegen und schreibt die Chat-ID an den Nutzer. <br>*Telegram ruft an, keine Session; über das `secret_token` im Header gesichert (in der Whitelist von `proxy.ts`).* | System | Gegenstelle | `/api/telegram/webhook` |
 | **Push-Empfang einrichten** | Meldet Browser-Abonnements und Gerätetoken der App an und wieder ab. | Sub, Keyholder (UI) | App (Träger) | `/api/push/subscribe` `/api/push/native-subscribe` `/api/push/vapid-public-key` |
 | **App-Nutzung melden** | Die iOS- und Android-App meldet beim Start Plattform, Version und Build; das Portal sieht, wer welche App nutzt, der Census zählt nur. | Sub, Keyholder (UI) | App (Träger) | `/api/native/app-seen` |

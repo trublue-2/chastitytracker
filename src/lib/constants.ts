@@ -343,6 +343,9 @@ export const SELF_EDITABLE_USER_FIELDS = [
   // Self-Feld im Wortsinn — sie sagen, wie DIESE Person erreicht werden will, auch bei Meldungen
   // über ihre Träger. Geschrieben über `/api/settings/notify-levels`.
   "notifyMail", "notifyPush", "notifyTelegram",
+  // Die eigene Webhook-Adresse samt Stufe (`webhook.ts`) — dieselbe Sorte. Geschrieben über
+  // `/api/settings/webhook`.
+  "webhookUrl", "notifyWebhook",
 ] as const;
 export type SelfEditableUserField = (typeof SELF_EDITABLE_USER_FIELDS)[number];
 
@@ -701,8 +704,8 @@ export function isNotifyLevel(v: unknown): v is NotifyLevel {
 }
 
 /** Ein unbekannter/alter Wert gilt als `all` — im Zweifel zustellen, nicht schweigen. */
-export function toNotifyLevel(v: unknown): NotifyLevel {
-  return isNotifyLevel(v) ? v : "all";
+export function toNotifyLevel(v: unknown, fallback: NotifyLevel = "all"): NotifyLevel {
+  return isNotifyLevel(v) ? v : fallback;
 }
 
 /**

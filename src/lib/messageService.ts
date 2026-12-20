@@ -10,6 +10,7 @@ import { codeCheckPath } from "@/lib/lockboxCodeCheck";
 import { mapAnforderungStatus } from "@/lib/utils";
 import { AI_AUTHOR, hasAuthor, type NotificationChannels } from "@/lib/constants";
 import { deliveryChannels, deliveryChannelsForUser, type DeliveryRecipient } from "@/lib/deliveryChannels";
+import { messageWebhookEvent, type WebhookEvent } from "@/lib/webhook";
 
 /**
  * Der Posteingang: die Nachrichten, die der Sub nachlesen kann.
@@ -1086,13 +1087,15 @@ export async function recordInboxDelivery(
   /** Die Zeile des Empfängers, falls der Aufrufer sie schon hält (`notifyLoadedUser`) — sonst wird
    *  sie hier geholt. Spart je Meldung eine Abfrage über denselben Datensatz. */
   recipient?: DeliveryRecipient,
-): Promise<{ badge: number | undefined; channels: NotificationChannels }> {
+): Promise<{ badge: number | undefined; channels: NotificationChannels; webhook: WebhookEvent | undefined }> {
   const priority = messagePriority(p.bodyKey);
   const [badge, channels] = await Promise.all([
     recordAndCount(p),
     recipient ? deliveryChannels(recipient, priority) : deliveryChannelsForUser(p.subjectUserId, priority),
   ]);
-  return { badge, channels };
+  // Das Ereignis für die Webhooks gleich mit — aus demselben Schlüssel und derselben Dringlichkeit,
+  // damit ein Dienst, der danach selbst versendet, es nicht eigens herleiten (und vergessen) muss.
+  return { badge, channels, webhook: messageWebhookEvent(p.bodyKey, priority) };
 }
 
 async function recordAndCount(p: Omit<RecordMessageParams, "audience">): Promise<number | undefined> {

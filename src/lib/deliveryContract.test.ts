@@ -60,9 +60,11 @@ const CHAT = "chat-1";
 const USER: {
   id: string; email: string | null; username: string; locale: string; telegramChatId: string | null;
   notifyMail: string; notifyPush: string; notifyTelegram: string; orgasmusArtenConfig: string | null;
+  webhookUrl: string | null; notifyWebhook: string;
 } = {
   id: "u1", email: "sub@example.org", username: "sub", locale: "de", telegramChatId: CHAT,
   notifyMail: "all", notifyPush: "all", notifyTelegram: "all", orgasmusArtenConfig: null,
+  webhookUrl: null, notifyWebhook: "important",
 };
 
 /** Alles, was an die Mail ging: [Adresse, Betreff, HTML]. */
